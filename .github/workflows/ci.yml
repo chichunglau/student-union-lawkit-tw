@@ -8,9 +8,13 @@ permissions:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python: ["3.9", "3.13"]
+        include:
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.13" }
+          # Python 3.9 為最低支援版本；較新的 Ubuntu 映像檔已不提供
+          - { os: ubuntu-22.04, python: "3.9" }
     runs-on: ${{ matrix.os }}
     env:
       PYTHONUTF8: "1"
