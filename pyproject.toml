@@ -24,18 +24,20 @@ dev = ["pytest>=8", "python-docx>=1.1"]
 lawkit = "lawkit.cli:main"
 
 [tool.setuptools]
-packages = ["lawkit", "lawkit.templates", "lawkit.documents", "lawkit.prompts"]
+packages = ["lawkit", "lawkit.templates", "lawkit.documents", "lawkit.prompts", "lawkit.systems"]
 
 [tool.setuptools.package-dir]
 "lawkit" = "lawkit"
 "lawkit.templates" = "templates"
 "lawkit.documents" = "documents"
 "lawkit.prompts" = "prompts"
+"lawkit.systems" = "systems"
 
 [tool.setuptools.package-data]
 "lawkit.templates" = ["*.md"]
 "lawkit.documents" = ["*.md"]
 "lawkit.prompts" = ["*.md"]
+"lawkit.systems" = ["*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

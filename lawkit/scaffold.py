@@ -4,11 +4,15 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .lawlint import int2cn
+from .system import SYSTEMS, UNION, UNION_OUT, Overlay
+
 LEVELS = {
     "university": {
         "設立依據": "大學法第三十三條第二項",
         "會費條款": "會員應依財務法規定繳納會費。",
         "選舉區": "各學院",
+        "代表單位": "各學系、獨立研究所及學位學程",
         "校內受理單位": "學生事務處",
         "系級": "系級",
         "次級自治組織": "系學會",
@@ -17,6 +21,7 @@ LEVELS = {
         "設立依據": "專科學校法第四十二條第二項",
         "會費條款": "會員應依財務法規定繳納會費。",
         "選舉區": "各科",
+        "代表單位": "各科",
         "校內受理單位": "學生事務處",
         "系級": "科級",
         "次級自治組織": "科學會",
@@ -25,6 +30,7 @@ LEVELS = {
         "設立依據": "高級中等教育法第五十三條第一項",
         "會費條款": "會員得自由決定是否繳納會費，本會不得強制收取。",
         "選舉區": "各年級",
+        "代表單位": "各班",
         "校內受理單位": "學生事務處",
         "系級": "班級",
         "次級自治組織": "班級自治組織",
@@ -68,25 +74,57 @@ def data_dir(name: str) -> Path:
 
 def cn_amount(n: int) -> str:
     """金額轉國字：350 → 三百五十。"""
-    from .lawlint import int2cn
     if n >= 10000:
         return int2cn(n // 10000) + "萬" + (int2cn(n % 10000) if n % 10000 else "")
     return int2cn(n)
 
 
-def create(kind: str, school: str, level: str, fee: int, outdir: str) -> list[Path]:
-    kinds = list(TEMPLATES) if kind == "all" else [kind]
+def system_text(key: str, system: str) -> str:
+    """取得某一體制之範本原文；預留欄位未填。"""
+    text = (data_dir("templates") / TEMPLATES[key]).read_text(encoding="utf-8")
+    overlay = SYSTEMS[system][2]
+    if not overlay:
+        return text
+    return Overlay((data_dir("systems") / overlay).read_text(encoding="utf-8")).apply(key, text)
+
+
+def branch_list(campuses: list[str]) -> str:
+    return "\n\n".join(f"{int2cn(i)}、{c}分會。" for i, c in enumerate(campuses, 1))
+
+
+def _fill(text: str, v: dict[str, str]) -> str:
+    return re.sub(r"\{\{(.+?)\}\}", lambda m: v[m.group(1)], text)
+
+
+def create(kind: str, school: str, level: str, fee: int, outdir: str, system: str = "presidential", campuses: list[str] | None = None) -> list[Path]:
     v = dict(LEVELS[level], 學校全銜=school, 會費金額=cn_amount(fee))
     out = Path(outdir)
-    out.mkdir(parents=True, exist_ok=True)
-    made = []
-    for k in kinds:
-        folder, name = ("documents", DOCUMENTS[k]) if k in DOCUMENTS else ("templates", TEMPLATES[k])
-        text = (data_dir(folder) / name).read_text(encoding="utf-8")
-        text = re.sub(r"\{\{(.+?)\}\}", lambda m: v[m.group(1)], text)
-        f = out / name
+    todo: list[tuple[Path, str]] = []
+    if kind in DOCUMENTS:
+        if system != "presidential":
+            raise SystemExit("文書範本依三權總統制撰寫，不適用 --system；請建立後自行改寫機關名稱及評議人數。")
+        todo.append((out / DOCUMENTS[kind], _fill((data_dir("documents") / DOCUMENTS[kind]).read_text(encoding="utf-8"), v)))
+    else:
+        keys = list(TEMPLATES) if kind == "all" else [kind]
+        if system == "federal":
+            names = list(dict.fromkeys(c.strip() for c in campuses or []))
+            if len(names) < 2 or not all(names):
+                raise SystemExit("多校區聯邦制須以 --campus 指定二個以上校區名稱，例如 --campus 甲校區 乙校區。")
+            if any(re.search(r'[\\/:*?"<>|]|^\.+$', n) for n in names):
+                raise SystemExit("校區名稱不得含有 \\ / : * ? \" < > | 或僅由句點組成。")
+            if kind in ("all", "charter"):
+                union = (data_dir("systems") / UNION).read_text(encoding="utf-8")
+                todo.append((out / "總會" / UNION_OUT, _fill(union, dict(v, 分會清單=branch_list(names)))))
+            for name in names:
+                todo += [(out / name / TEMPLATES[k], _fill(system_text(k, system), dict(v, 校區=name))) for k in keys]
+        elif campuses:
+            raise SystemExit("--campus 僅適用於 --system federal。")
+        else:
+            todo += [(out / TEMPLATES[k], _fill(system_text(k, system), v)) for k in keys]
+    for f, _ in todo:
         if f.exists():
             raise SystemExit(f"{f} 已存在；為免覆蓋既有條文，請改用其他資料夾。")
+    for f, text in todo:
+        f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(text, encoding="utf-8")
-        made.append(f)
-    return made
+    return [f for f, _ in todo]

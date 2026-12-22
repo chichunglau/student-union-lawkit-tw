@@ -16,10 +16,15 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from lawkit import doclint  # noqa: E402
 from lawkit.lawlint import rules_md  # noqa: E402
+from lawkit.scaffold import TEMPLATES, system_text  # noqa: E402
+from lawkit.system import SYSTEMS, UNION, UNION_OUT  # noqa: E402
 
 SHARED = ["workflow.md", "clarity.md", "constitutional-gate.md", "wording.md", "format.md", "legal-boundaries.md"]
 # 公文及裁判書不使用條文體例，只附需要的準則
 SHARED_FOR = {k: ["constitutional-gate.md", "wording.md", "legal-boundaries.md"] for k in ("tw-sa-official-document", "tw-sa-judgment")}
+# 體制比較只供章程及規劃技能使用
+EXTRA = {k: ["governance-models.md"] for k in ("tw-sa-charter", "tw-sa-law-planner")}
+VARIANTS = {k: f for k, (_, _, f) in SYSTEMS.items() if f}
 ASSETS = {
     "tw-sa-charter": ["01-charter.md"],
     "tw-sa-legislation-standards": ["02-legislation-standards.md"],
@@ -61,10 +66,12 @@ def bundle(d: Path) -> str:
     parts = [f"<!-- 由 tools/build.py 產生，請勿直接編輯。來源：skills/{d.name} -->",
              "你是臺灣學生自治法規及文書的起草助理。下列為工作指示、準則及底稿。文中提到 `references/` 或 `assets/` 的檔案，內容均已附於本文後段。",
              "無法執行程式時，改用「人工檢核表」，並告知使用者未經程式檢核。", body(read(d / "SKILL.md"))]
-    for s in SHARED_FOR.get(d.name, SHARED):
+    if d.name == "tw-sa-charter":
+        parts.append("`assets/systems/` 之檔案因篇幅未附。使用者選用三權總統制以外之體制時，請其另行提供專案 `systems/` 資料夾中該體制之 `01-charter.md`；未提供前，不得假稱已依該範本撰寫。")
+    for s in SHARED_FOR.get(d.name, SHARED) + EXTRA.get(d.name, []):
         parts.append(f"## 附：references/{s}\n\n" + shift(read(ROOT / "shared" / s)))
     for f in sorted((d / "references").glob("*.md")):
-        if f.name not in SHARED:
+        if f.name not in SHARED + EXTRA.get(d.name, []):
             parts.append(f"## 附：references/{f.name}\n\n" + shift(read(f)))
     for t in ASSETS.get(d.name, []):
         parts.append(f"## 附：assets/{t}\n\n````markdown\n" + read(asset(t)).strip() + "\n````")
@@ -73,8 +80,18 @@ def bundle(d: Path) -> str:
 
 def outputs() -> dict[Path, str]:
     out: dict[Path, str] = {}
+    # 各體制之整套範本；預留欄位維持未填
+    union = read(ROOT / "systems" / UNION).replace("{{分會清單}}", "一、{{校區}}分會。\n\n二、{{另一校區}}分會。")
+    charter_assets = ROOT / "skills" / "tw-sa-charter" / "assets" / "systems"
+    for key, overlay in VARIANTS.items():
+        for k, name in TEMPLATES.items():
+            out[ROOT / "systems" / key / name] = system_text(k, key)
+        out[charter_assets / f"{key}-charter.md"] = system_text("charter", key)
+        out[charter_assets / overlay] = read(ROOT / "systems" / overlay)
+    out[ROOT / "systems" / "federal" / UNION_OUT] = union
+    out[charter_assets / UNION] = union
     for d in skills():
-        for s in SHARED_FOR.get(d.name, SHARED):
+        for s in SHARED_FOR.get(d.name, SHARED) + EXTRA.get(d.name, []):
             out[d / "references" / s] = read(ROOT / "shared" / s)
         for t in ASSETS.get(d.name, []):
             out[d / "assets" / t] = read(asset(t))

@@ -6,7 +6,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import __version__, doclint, export, lawcompare, lawlint, prompt, scaffold
+from . import __version__, doclint, export, lawcompare, lawlint, prompt, scaffold, system
 
 TARGETS = {
     "claude": ".claude/skills",
@@ -56,6 +56,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--school", required=True, help="學校全銜，例如「國立範例大學」")
     p.add_argument("--level", default="university", choices=list(scaffold.LEVELS), help="學制：大學、專科、高級中等學校")
     p.add_argument("--fee", type=int, default=300, help="每學期會費（元），預設 300")
+    p.add_argument("--system", default="presidential", choices=list(system.SYSTEMS), metavar="體制",
+                   help="權力架構：" + "、".join(f"{k}（{a} {n}）" for k, (a, n, _) in system.SYSTEMS.items()) + "；預設 presidential")
+    p.add_argument("--campus", nargs="+", default=[], metavar="校區", help="多校區聯邦制之校區名稱，二個以上")
     p.add_argument("--out", help="輸出資料夾；預設法規為「法規」，公文及裁判書為「文書」")
     p = sub.add_parser("export", help="輸出公布用版面（.txt、.html、.docx）；有攔截事項時拒絕輸出")
     p.add_argument("src")
@@ -73,7 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--only", nargs="*", default=[], help="只安裝指定技能")
     ns = ap.parse_args(argv)
     if ns.cmd == "new":
-        made = scaffold.create(ns.kind, ns.school, ns.level, ns.fee, ns.out or ("文書" if ns.kind in scaffold.DOCUMENTS else "法規"))
+        made = scaffold.create(ns.kind, ns.school, ns.level, ns.fee, ns.out or ("文書" if ns.kind in scaffold.DOCUMENTS else "法規"),
+                               ns.system, ns.campus)
         print("已建立：\n" + "\n".join(f"  {f}" for f in made))
     elif ns.cmd == "export":
         code, msg = export.export(ns.src, ns.output, ns.charter, ns.draft)

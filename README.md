@@ -8,6 +8,7 @@
 
 - **十二個 AI 撰寫技能**：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案、審查、整體規劃，以及公文、裁判書。
 - **九部互相引用的範本法規**：共二百五十條，可直接改成貴校版本。
+- **六種體制任選**：三權、兩權、內閣、混合、理監事、多校區聯邦，各有整套範本，並說明利弊。
 - **十一份公文及裁判書範本**：函、公告、開會通知單、簽、令、會議紀錄、評議決定書、裁定書。
 - **檢核程式**：找出灰色地帶、引用錯誤、用字錯誤及結構缺漏。不需連網，不需安裝其他套件。
 - **防違憲攔截**：有違憲疑義、牴觸章程或逾越自治權限的條文，程式拒絕輸出定稿，並提出合憲寫法。
@@ -62,6 +63,10 @@ python -m lawkit install copilot --dest 你的專案資料夾   # .github/skills
 # 建立貴校的整套草案（university、college、highschool）
 python -m lawkit new all --school 國立範例大學 --level university --fee 300 --out 法規
 
+# 選擇其他體制，例如兩權制加臨時評議；多校區須指定校區名稱
+python -m lawkit new all --school 國立範例大學 --system two-branch --out 法規
+python -m lawkit new all --school 國立範例大學 --system federal --campus 甲校區 乙校區 --out 法規
+
 # 檢核，並檢查各法規互相引用是否正確
 python -m lawkit lint 法規 --corpus
 
@@ -112,6 +117,19 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 
 **這項機制只能提示疑義，不能認定違憲或合憲。** 國家法令是否違憲由憲法法庭判斷；法規有無牴觸章程由貴會評議機關決定。程式比對的是文字樣式，換一種說法就可能漏抓，仍須人工審查。完整清單、憲法依據及五步審查見 [防違憲關卡](shared/constitutional-gate.md)，實際報告見 [範例](examples/gate-before.md)。
 
+## 先選體制
+
+| 體制 | 誰來運作 | 主要的利 | 主要的弊 | 整套範本 |
+|---|---|---|---|---|
+| A 三權總統制（預設） | 直選會長、學生議會、評議委員會 | 權責最清楚，爭議有中立機關 | 需要的人最多 | [templates](templates) |
+| B 兩權制加臨時評議 | 直選會長、學生議會；有案件才抽籤組成評議小組 | 人力需求低 | 日常只有議會制衡，個案見解可能不一致 | [two-branch](systems/two-branch) |
+| C 雙首長內閣制 | 直選會長對外代表；議會選出執行長領導行政 | 行政與議會較不易僵持 | 監督容易流於形式 | [cabinet](systems/cabinet) |
+| D 混合制 | 同 A，部會首長須經議會同意 | 個別部會也能究責 | 人事同意可能成為籌碼 | [hybrid](systems/hybrid) |
+| E 理監事制 | 理事會、會員代表大會、監事會 | 不由一人獨斷，代表較易產生 | 合議較慢，責任分散 | [assembly](systems/assembly) |
+| F 多校區聯邦制 | 總會加各校區分會 | 小校區不被淹沒 | 職位最多，全校決議較慢 | [federal](systems/federal) |
+
+全國採用情形、各校實例、所需人數及法規界限，見[體制選項說明](shared/governance-models.md)。只用聊天視窗者，選定後將該資料夾的 `01-charter.md` 連同 [`prompts/charter.md`](prompts/charter.md) 一起提供給 AI。
+
 ## 範本法規
 
 | 範本 | 條數 | 處理的典型僵局 |
@@ -125,6 +143,8 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 | [財務法](templates/07-finance-act.md) | 33 | 預算未通過、會長核准自己的請款、個人帳戶 |
 | [重大災害期間應變特別條例](templates/08-special-act.md) | 12 | 何時啟動、何時結束、不能碰的底線 |
 | [活動經費補助辦法](templates/09-regulation-order.md) | 14 | 主觀評分、逾期核銷 |
+
+上表為 A 三權總統制；其他體制的條數相同，F 另有總章程三十二條。
 
 範本中的門檻、金額及日數是可運作的預設值，不是標準答案。章程的選項及後果見 [決策點說明](skills/tw-sa-charter/references/charter-decisions.md)。
 

@@ -28,3 +28,10 @@ jobs:
       - run: python tools/build.py --check
       - run: python -m lawkit lint templates --corpus --fail-on warning
       - run: python -m lawkit gate templates
+      - name: 檢核各體制之整套範本
+        shell: bash
+        run: |
+          for s in two-branch cabinet hybrid assembly federal; do
+            python -m lawkit lint systems/$s --corpus --fail-on warning
+            python -m lawkit gate systems/$s
+          done

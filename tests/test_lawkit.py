@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from lawkit import cli, doclint, lawcompare, prompt, scaffold  # noqa: E402
+from lawkit import cli, doclint, lawcompare, prompt, scaffold, system  # noqa: E402
 from lawkit.lawlint import BLOCK, CONSTITUTION, JUSTIFIABLE, RULES, Linter, blocked, constitution_hits, cn2int, int2cn, lint_text, parse, short_name  # noqa: E402
 
 
@@ -74,6 +74,8 @@ CASES = [
     ("L304", "未繳納會費者，喪失選舉權。", "本會不得以會員未繳納會費為由限制選舉權。"),
     ("L305", "評議委員會應調查性騷擾事件。", "收受性騷擾事件時，會長應即移送學校權責單位。"),
     ("L306", "本會為公法人。", "本會為學生自治組織。"),
+    ("L311", "會長由學生議會選舉產生。", "會長由會員直接選舉之。"),
+    ("L311", "本會置理事長一人，由理事互選之。", "會長不能行使職權時，由理事互推一人代理。"),
     ("L310", "補助之申請另定之。", "補助之申請期限，由行政中心以辦法定之。"),
 ]
 
@@ -212,7 +214,7 @@ def test_skill_frontmatter_and_links():
         assert name == d.name and re.fullmatch(r"[a-z0-9-]{1,64}", name)
         assert 50 < len(desc) <= 1024 and "<" not in desc
         assert len(t.splitlines()) < 500
-        for ref in re.findall(r"`((?:references|assets|scripts)/[\w.-]+\.\w+)`", t):
+        for ref in re.findall(r"`((?:references|assets|scripts)/[\w./-]+\.\w+)`", t):
             assert (d / ref).exists(), f"{d.name} 缺少 {ref}"
 
 
@@ -501,3 +503,133 @@ def test_single_version_everywhere():
     for p in (ROOT / "skills").glob("*/SKILL.md"):
         assert f'version: "{__version__}"' in p.read_text(encoding="utf-8")
     assert re.findall(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M) == [__version__]
+
+
+# ---- 體制選項 ----
+VARIANTS = [s for s in system.SYSTEMS if s != "presidential"]
+
+
+def _make(sysname, level, path):
+    campuses = ["甲校區", "乙校區", "丙校區"] if sysname == "federal" else []
+    return scaffold.create("all", "國立範例大學", level, 300, str(path), sysname, campuses)
+
+
+@pytest.mark.parametrize("level", list(scaffold.LEVELS))
+@pytest.mark.parametrize("sysname", VARIANTS)
+def test_system_set_is_clean(sysname, level, tmp_path):
+    files = _make(sysname, level, tmp_path)
+    folders = sorted({f.parent for f in files})
+    union = [f for f in files if f.name == system.UNION_OUT]
+    assert len(files) == (28 if sysname == "federal" else 9)
+    for folder in folders:
+        laws = [parse(f.read_text(encoding="utf-8"), str(f)) for f in dict.fromkeys([*(f for f in files if f.parent == folder), *union])]
+        corpus = {short_name(l.title): l for l in laws}
+        assert len(corpus) == len(laws)
+        for law in laws:
+            assert "{{" not in "\n".join(law.lines)
+            bad = [f for f in Linter(law, corpus).run() if f.severity != "提示"]
+            assert not bad, bad
+
+
+@pytest.mark.parametrize("sysname", VARIANTS)
+def test_system_keeps_article_numbers(sysname):
+    """其他法規引用條次；替換檔不得增刪條文或章。"""
+    for key in scaffold.TEMPLATES:
+        a, b = parse(scaffold.system_text(key, "presidential")), parse(scaffold.system_text(key, sysname))
+        assert [x.label for x in a.articles] == [x.label for x in b.articles]
+        assert [c.num for c in a.chapters] == [c.num for c in b.chapters]
+
+
+@pytest.mark.parametrize("sysname,gone", [
+    ("two-branch", ["評議委員會", "主任委員自"]),
+    ("assembly", ["評議委員會", "評議委員", "行政中心", "行政會議", "學生議會", "議員"]),
+    ("federal", ["本會", "每一校區"]),
+])
+def test_system_leaves_no_old_names(sysname, gone):
+    for key in scaffold.TEMPLATES:
+        law = parse(scaffold.system_text(key, sysname))
+        text = "\n".join(a.body() for a in law.articles if not (key == "charter" and a.num == 41))  # 過渡條文須提及舊機關
+        assert not [w for w in gone if w in text], (key, [w for w in gone if w in text])
+
+
+@pytest.mark.parametrize("sysname", list(system.SYSTEMS))
+def test_cited_charter_clauses_keep_their_subject(sysname):
+    """其他法規指名引用的章程條項，換了體制仍須指向同一事項。"""
+    charter = {a.num: a for a in parse(scaffold.system_text("charter", sysname)).articles}
+    para = lambda n, p: charter[n].paras[p - 1]
+    assert "組織法定之" in para(16, 2).text
+    assert "議事程序法定之" in para(22, 4).text
+    assert "二十四小時內移送" in para(28, 3).text
+    assert "程序法定之" in para(30, 3).text
+    assert "出席" in para(30, 1).text
+    assert "解職" in para(27, 3).text and "同意" in para(27, 3).text
+    assert "罷免案" in para(32, 2).text and "罷免案" in para(32, 4).text
+    assert "會計年度" in para(35, 1).text
+    contract = para(13, 2).items[4] if sysname == "cabinet" else para(13, 1).items[5]
+    assert "契約金額超過" in contract.text
+    want = "第十三條第二項第五款" if sysname == "cabinet" else "第十三條第六款"
+    assert f"組織章程{want}" in scaffold.system_text("finance", sysname)
+
+
+def test_every_system_elects_president_directly():
+    for s in system.SYSTEMS:
+        text = scaffold.system_text("charter", s)
+        assert "由會員以直接、平等及不記名投票選舉之" in text, s
+        assert "L311" not in {f.code for f in lint_text(text)[1]}
+
+
+def test_overlay_cannot_add_articles():
+    with pytest.raises(ValueError):
+        system.Overlay("# x\n\n## 組織章程\n\n### 第九十九條（多出來的條文）\n\n內容。\n").apply("charter", scaffold.system_text("charter", "presidential"))
+    with pytest.raises(ValueError):
+        system.Overlay("# x\n\n## 組織章程\n\n### 沒有條次\n\n內容。\n")
+
+
+def test_overlay_sections_are_all_used():
+    """章節名稱寫錯會被默默略過，因此逐一核對。"""
+    for _, _, name in system.SYSTEMS.values():
+        if name:
+            heads = re.findall(r"^## (.+)$", (ROOT / "systems" / name).read_text(encoding="utf-8"), re.M)
+            assert set(heads) <= {"用詞替換", *system.NAMES}, heads
+            ov = system.Overlay((ROOT / "systems" / name).read_text(encoding="utf-8"))
+            base = {k: scaffold.system_text(k, "presidential") for k in scaffold.TEMPLATES}
+            for scope, old, new in ov.words:
+                assert old != new
+            for k, arts in ov.articles.items():
+                for label, block in arts.items():
+                    assert block not in base[k], f"{name} {k} {label} 與底稿相同，無須列入"
+
+
+@pytest.mark.parametrize("args", [
+    ["--system", "federal"],
+    ["--system", "federal", "--campus", "甲校區"],
+    ["--system", "federal", "--campus", "甲校區", "甲校區"],
+    ["--system", "federal", "--campus", "../甲", "乙校區"],
+    ["--system", "two-branch", "--campus", "甲校區", "乙校區"],
+])
+def test_campus_arguments_are_checked(args, tmp_path):
+    with pytest.raises(SystemExit):
+        cli.main(["new", "all", "--school", "國立範例大學", "--out", str(tmp_path), *args])
+    assert not list(tmp_path.rglob("*.md"))
+
+
+def test_documents_reject_other_systems(tmp_path):
+    with pytest.raises(SystemExit):
+        cli.main(["new", "judgment", "--school", "國立範例大學", "--system", "assembly", "--out", str(tmp_path)])
+
+
+def test_governance_guide_covers_every_system():
+    text = (ROOT / "shared/governance-models.md").read_text(encoding="utf-8")
+    for key, (letter, name, _) in system.SYSTEMS.items():
+        assert f"### {letter}　{name}（{key}）" in text
+
+
+@pytest.mark.parametrize("text,hit", [
+    ("會長由議員互選產生。", True), ("會長、副會長由學生議會選舉之。", True), ("本會置會長一人，由各系學會會長互選之。", True),
+    ("由學生代表大會選出會長一人。", True), ("會長由全體班級代表推選產生。", True),
+    ("會長由全體會員選舉之。", False), ("系學會會長由該系會員代表選舉之。", False), ("議長由議員互選之。", False),
+    ("會長出缺時，由議員互選一人代行會長職權。", False), ("執行長由學生議會選舉之。", False),
+    ("會長提名評議委員，由學生議會行使同意權。", False), ("理事由會員代表大會選舉之。", False),
+])
+def test_indirect_president(text, hit):
+    assert ("L311" in codes(text)) is hit
