@@ -46,6 +46,8 @@ python -m lawkit install codex   --dest 你的專案資料夾   # .agents/skills
 python -m lawkit install copilot --dest 你的專案資料夾   # .github/skills
 ```
 
+不使用 Git 者，可至 [Releases](https://github.com/chichunglau/student-union-lawkit-tw/releases) 下載各技能的壓縮檔，再上傳至支援技能的平台。
+
 也可以直接在本專案資料夾開啟 AI 工具，它會讀取 `AGENTS.md` 並找到對應技能。各平台細節見 [docs/platforms.md](docs/platforms.md)。
 
 ### 三、使用命令列
@@ -123,7 +125,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: chichunglau/student-union-lawkit-tw@main
+      - uses: chichunglau/student-union-lawkit-tw@v0.1.0
         with:
           path: 法規
 ```

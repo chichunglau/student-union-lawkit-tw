@@ -15,7 +15,7 @@
 
 加上 `--dest ~` 安裝至個人目錄，所有專案皆可使用。加上 `--only tw-sa-charter tw-sa-law-review` 只安裝指定技能。
 
-可上傳技能壓縮檔的網頁版平台：執行 `python tools/build.py --zip`，上傳 `dist/` 內的 zip 檔，專案發布版本後，亦可自 GitHub Releases 下載。
+可上傳技能壓縮檔的網頁版平台：自 [Releases](https://github.com/chichunglau/student-union-lawkit-tw/releases) 下載所需技能的 zip 檔後上傳，不必解壓縮。也可以執行 `python tools/build.py --zip` 自行產生。
 
 ## 讀取專案指示檔的工具
 

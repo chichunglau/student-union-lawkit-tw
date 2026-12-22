@@ -240,3 +240,10 @@ def test_every_rule_is_documented():
 def test_install(tmp_path):
     assert cli.main(["install", "claude", "--dest", str(tmp_path), "--only", "tw-sa-charter"]) == 0
     assert (tmp_path / ".claude/skills/tw-sa-charter/SKILL.md").exists()
+
+
+def test_release_notes_cover_every_skill():
+    r = subprocess.run([sys.executable, str(ROOT / "tools/release_notes.py"), "v0.1.0"], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0
+    for d in (ROOT / "skills").iterdir():
+        assert f"`{d.name}.zip`" in r.stdout
