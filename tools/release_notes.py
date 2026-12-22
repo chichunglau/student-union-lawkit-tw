@@ -21,13 +21,20 @@ FILES = [
 ]
 
 
+INTRO = """協助臺灣的學生會、學生議會及評議委員會，用 AI 撰寫只有一種解釋的法規。適用大學、專科學校及高級中等學校。
+
+「過半數同意」是議員總額的一半，還是出席議員的一半？會長收到法案後不公布也不退回，接下來怎麼辦？學生自治的爭議，多半來自條文沒寫清楚。本工具包提供撰寫技能、可直接改用的範本法規，以及找出灰色地帶的檢核程式。
+
+可用於 Claude、ChatGPT、Gemini、Copilot、Cursor 及其他 AI 工具。完整說明見 [README](https://github.com/chichunglau/student-union-lawkit-tw#readme)。"""
+
+
 def notes(tag: str) -> str:
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     m = re.search(rf"^## {re.escape(tag.lstrip('v'))}\D.*?\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not m:
         raise SystemExit(f"CHANGELOG.md 沒有 {tag} 的說明，請先補上。")
     rows = "\n".join(f"| `{n}.zip` | {d} |" for n, d in FILES)
-    return (f"{m.group(1).strip()}\n\n## 下載哪一個\n\n| 檔案 | 用途 |\n|---|---|\n{rows}\n\n"
+    return (f"{INTRO}\n\n## 這一版包含\n\n{m.group(1).strip()}\n\n## 下載哪一個\n\n| 檔案 | 用途 |\n|---|---|\n{rows}\n\n"
             "每個壓縮檔都可單獨使用，直接上傳至支援技能的 AI 平台，不必解壓縮。"
             "只用聊天視窗者不需下載，請複製 `prompts/compact.md` 全文。\n\n"
             "範本為可運作的預設值，不是法律意見；提案前請確認貴校規定並經人工審查。\n")
