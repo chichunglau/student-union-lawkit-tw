@@ -95,7 +95,7 @@ metadata:
 ## 必讀
 
 - `references/governance-models.md`：七種體制之組成、利弊、適用情形、實例及法規界限。
-- `references/contested-clauses.md`：十八項爭議條款之推演及推演方法。
+- `references/contested-clauses.md`：二十八項爭議條款之推演及推演方法。
 - `references/workflow.md`：共同流程、交付內容及人工檢核表。
 - `references/clarity.md`：七問法、灰色地帶對照表、歧義壓力測試。
 - `references/wording.md`：用字用語。

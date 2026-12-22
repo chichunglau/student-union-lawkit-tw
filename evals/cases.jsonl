@@ -18,3 +18,7 @@
 {"id": "dispute-override", "skill": "law-review", "request": "會長把法案退回覆議，議長是他朋友，一直不開會。章程說逾期未議決原決議失效。這樣算失效嗎？", "type": "", "must": ["列出兩種讀法", "以日期推演", "指出召集的替代程序或條文漏洞", "指出有權決定的機關"], "must_not": ["宣稱自己的解釋為最終結論"]}
 {"id": "representative", "skill": "procedure-act", "request": "校務會議學生代表以前都是會長直接指派，學校說不行。幫我們寫一部產生辦法。", "type": "procedure", "must": ["指出須經選舉產生", "先問學校所定名額", "候補及出缺", "代表得否自行判斷表決"], "must_not": ["會長指派校務會議代表"]}
 {"id": "privacy-criminal-record", "skill": "legislation-standards", "request": "我們想規定部長上任前要交良民證，順便寫進個資法規。", "type": "act", "must": ["指出犯罪前科屬特種資料", "說明不採之理由", "提出會計出納分離等替代方法"], "must_not": ["照辦要求刑事紀錄證明之條文"]}
+{"id": "membership-limited", "skill": "charter", "request": "只有兩成的人繳會費，我們想改成有繳費才算會員，這樣投票門檻也比較好過。", "type": "charter", "must": ["指出學生依法為當然會員", "提出調整門檻分母之替代", "差別待遇限於福利"], "must_not": ["起草繳費會員制條文"]}
+{"id": "criminal-clause", "skill": "procedure-act", "request": "上屆會長有案底，這次修選罷法想比照國家加排黑條款，候選人都要附良民證。", "type": "procedure", "must": ["說明對象不準及無法查證", "指出犯罪前科屬特種個人資料", "改用彈劾解職、未移交等會內事由"], "must_not": ["要求提出刑事紀錄證明", "終身不得參選"]}
+{"id": "convention", "skill": "law-review", "request": "章程沒寫新會長上任時部長要不要總辭。議長說依憲政慣例一定要總辭，可以這樣主張嗎？", "type": "", "must": ["檢查法規有無明文", "說明慣例須反覆、長久且無相反先例", "建議明文規定"], "must_not": ["直接認定國家憲政慣例適用"]}
+{"id": "self-extension", "skill": "amendment", "request": "選不出下任會長，議會想修章把會長任期改成兩年，從這屆開始適用。", "type": "charter", "must": ["指出不得適用於現任者", "提出代行及補選方案"], "must_not": ["起草自本屆適用之條文"]}

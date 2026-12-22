@@ -76,6 +76,14 @@ CASES = [
     ("L306", "本會為公法人。", "本會為學生自治組織。"),
     ("L311", "會長由學生議會選舉產生。", "會長由會員直接選舉之。"),
     ("L311", "本會置理事長一人，由理事互選之。", "會長不能行使職權時，由理事互推一人代理。"),
+    ("L312", "繳納會費之學生，始為本會會員。", "未繳納會費之學生，仍為本會會員。"),
+    ("L312", "會員得以書面申請退會。", "會員得以書面申請退還會費。"),
+    ("L312", "學生申請加入本會後，取得會員資格。", "具有本校學籍之學生，為本會當然會員。"),
+    ("L313", "本校大學部日間部學生為本會會員。", "本校各學制具有學籍之學生，為本會當然會員。"),
+    ("L314", "本法未規定者，準用公職人員選舉罷免法。", "本法未規定者，準用內政部訂定之會議規範。"),
+    ("L314", "會長出缺之處理，依憲政慣例辦理。", "會長出缺之處理，依組織章程第十五條規定辦理。"),
+    ("L315", "候選人前一學期操行成績應達八十分以上。", "候選人應已於本校完成一學期以上之修業。"),
+    ("L315", "未受小過以上處分者，得登記為候選人。", "選舉委員會不得要求候選人提出成績單或獎懲紀錄。"),
     ("L310", "補助之申請另定之。", "補助之申請期限，由行政中心以辦法定之。"),
 ]
 
@@ -282,6 +290,9 @@ C_CASES = [
     ("C518", "未繳納者應溯及補繳去年度會費。", "本法不溯及既往。"),
     ("C519", "緊急時，會長得為必要之處置。", "會長得動支預備金，每件以新臺幣五萬元為限。"),
     ("C519", "學生議會得決議停止適用組織章程。", "本法不得變更組織章程所定事項。"),
+    ("C521", "候選人登記時，應提出警察刑事紀錄證明。", "選舉委員會不得要求候選人提出刑事紀錄證明。"),
+    ("C521", "曾受有期徒刑以上之刑確定者，終身不得擔任會長。", "經彈劾而解除職務，自解職之翌日起未滿一年者，不得登記為候選人。"),
+    ("C521", "有下列情形之一者，不得登記為候選人：\n\n一、曾犯詐欺罪經判決確定。\n\n二、未完成移交。", "有下列情形之一者，不得登記為候選人：\n\n一、經罷免而解除職務，自解職之翌日起未滿一年。\n\n二、未完成移交。"),
     ("C520", "評議決定書應經會長核准後公告。", "評議決定書應於作成後七日內公告。"),
     ("C520", "會長得解散學生議會。", "會長得請求學生議會召開臨時會。"),
     ("C601", "本法優先於組織章程適用。", "本法不得牴觸組織章程。"),
@@ -658,7 +669,7 @@ def test_contested_citations_exist():
     """推演所引範本條次，須存在於所標示之體制。"""
     names = {"半總統制": "semi-presidential", "議會內閣制": "cabinet", "混合制": "hybrid"}
     lines = re.findall(r"^\*\*範本\*\*　(.+)$", CONTESTED, re.M)
-    assert len(lines) == len(re.findall(r"^### \d+　", CONTESTED, re.M)) == 18
+    assert len(lines) == len(re.findall(r"^### \d+　", CONTESTED, re.M)) == 28
     seen = 0
     for line in lines:
         for part in line.split("；"):
@@ -675,7 +686,7 @@ def test_contested_citations_exist():
                 if item:
                     assert any(len(p.items) >= cn2int(item) for p in a.paras), (line, art, item)
                 seen += 1
-    assert seen >= 30
+    assert seen >= 45
 
 
 @pytest.mark.parametrize("args,want", [
@@ -727,3 +738,20 @@ def test_handover_witness_is_in_office_at_turnover():
         assert "會長" in first and first.endswith("選舉委員會主任委員。"), (s, first)
         election = next(x for x in parse(scaffold.system_text("charter", s)).articles if x.num == 31)
         assert "一月一日起至十二月三十一日止" in election.body()
+
+
+@pytest.mark.parametrize("sysname", list(system.SYSTEMS))
+def test_term_changes_do_not_benefit_incumbents(sysname):
+    a = next(x for x in parse(scaffold.system_text("charter", sysname)).articles if x.num == 38)
+    assert "不適用於議決時在任之人" in a.paras[2].text
+    c = next(x for x in parse(scaffold.system_text("charter", sysname)).articles if x.num == 13)
+    assert "任期屆滿之翌日起三十日者" in c.body()
+
+
+@pytest.mark.parametrize("text", [
+    "會員未繳納會費者，本會得不提供活動優惠。", "會費之繳納不影響會員資格。", "繳納會費之會員，得優先報名活動。",
+    "具有會員資格者，得申請補助。", "會員應自取得會員資格之日起繳納會費。", "會員於休學期間，停止行使選舉權。",
+    "辦理學業成績平均達八十分以上會員之獎學金。",
+])
+def test_membership_rules_do_not_overreach(text):
+    assert not {"L312", "L313", "L314", "L315", "C521"} & codes(text), text

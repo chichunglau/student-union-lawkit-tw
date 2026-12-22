@@ -50,7 +50,7 @@ metadata:
    ```
 
    資料夾應包含組織章程。程式只比對文字樣式，未攔截不代表合憲；換句話說的規避寫法，由審查者判斷。
-6. **爭議推演。** 條文涉及門檻、人事同意、覆議、不信任、罷免、會費差別待遇、停止資格、選務機關隸屬或會內救濟者，先對照 `references/contested-clauses.md` 有無相同爭議；沒有收錄者，依該文件「推演方法」五步走一遍，列出時間軸及不作為時的接手人。日期可用 `python scripts/deadline.py 116-10-18 10` 計算。
+6. **爭議推演。** 條文涉及門檻、人事同意、覆議、不信任、罷免、會費差別待遇、停止資格、選務機關隸屬、會內救濟、會員範圍、參選資格、憲政慣例、準用國家法律、屆期或任期變更者，先對照 `references/contested-clauses.md` 有無相同爭議；沒有收錄者，依該文件「推演方法」五步走一遍，列出時間軸及不作為時的接手人。日期可用 `python scripts/deadline.py 116-10-18 10` 計算。
 7. **壓力測試。** 依 `references/clarity.md` 第四節扮演三種讀者。
 
 ## 嚴重程度
@@ -81,7 +81,7 @@ metadata:
 
 ## 必讀
 
-- `references/contested-clauses.md`：十八項爭議條款之推演及推演方法。
+- `references/contested-clauses.md`：二十八項爭議條款之推演及推演方法。
 - `references/workflow.md`：共同流程、交付內容及人工檢核表。
 - `references/clarity.md`：七問法、灰色地帶對照表、歧義壓力測試。
 - `references/wording.md`：用字用語。
