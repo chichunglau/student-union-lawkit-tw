@@ -1,0 +1,21 @@
+name: 回報灰色地帶
+description: 您的學生會遇過條文爭議，而檢核程式沒有抓到
+labels: [灰色地帶]
+body:
+  - type: textarea
+    attributes:
+      label: 條文原文
+      description: 請移除姓名、學號等個人資料。
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: 兩種以上的解釋
+      placeholder: "解釋甲：……\n解釋乙：……"
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: 後來怎麼解決
+  - type: input
+    attributes:
+      label: 法規類型
+      placeholder: 章程、選舉罷免法、財務法……

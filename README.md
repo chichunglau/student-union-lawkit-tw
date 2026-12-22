@@ -1,0 +1,145 @@
+# 學生自治法規撰寫工具包
+
+[![CI](https://github.com/chichunglau/student-union-lawkit-tw/actions/workflows/ci.yml/badge.svg)](https://github.com/chichunglau/student-union-lawkit-tw/actions/workflows/ci.yml)
+
+協助臺灣的學生會、學生議會及評議委員會，用 AI 撰寫只有一種解釋的法規。適用大學、專科學校及高級中等學校。
+
+「過半數同意」是議員總額的一半，還是出席議員的一半？會長收到法案後不公布也不退回，接下來怎麼辦？學生自治的爭議，多半不是有人違法，而是條文沒寫清楚。本專案提供：
+
+- **十個 AI 撰寫技能**：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案、審查及整體規劃。
+- **九部互相引用的範本法規**：共二百五十條，可直接改成貴校版本。
+- **檢核程式**：五十二項規則，找出灰色地帶、引用錯誤、用字錯誤及逾越自治權限的條文。不需連網，不需安裝其他套件。
+- **修正條文對照表產生器**：自動比對新舊條文，輸出 Word。
+
+## 三種用法
+
+### 一、只會用聊天視窗
+
+1. 打開 [`prompts/compact.md`](prompts/compact.md)，複製全文。
+2. 貼進 ChatGPT、Claude、Gemini、Copilot、DeepSeek 或其他模型的對話、自訂指令或專案指示。
+3. 說明需求，例如：「我們是國立○○大學學生會，要寫選舉罷免法。」
+
+要寫特定類型時，改貼或上傳該類型的完整版，內含範本全文：
+
+| 要寫什麼 | 檔案 |
+|---|---|
+| 不確定從哪裡開始 | [law-planner.md](prompts/law-planner.md) |
+| 學生會章程 | [charter.md](prompts/charter.md) |
+| 法規標準法 | [legislation-standards.md](prompts/legislation-standards.md) |
+| 組織法 | [organization-act.md](prompts/organization-act.md) |
+| 議事、選舉罷免、評議程序 | [procedure-act.md](prompts/procedure-act.md) |
+| 會費、預算、核銷 | [finance-act.md](prompts/finance-act.md) |
+| 特別法、特別條例 | [special-act.md](prompts/special-act.md) |
+| 辦法、細則、規則 | [subordinate-regulation.md](prompts/subordinate-regulation.md) |
+| 修法及條文對照表 | [amendment.md](prompts/amendment.md) |
+| 找現有條文的漏洞 | [law-review.md](prompts/law-review.md) |
+
+### 二、使用支援技能的 AI 工具
+
+技能採 [Agent Skills](https://agentskills.io/specification) 開放格式。
+
+```bash
+git clone https://github.com/chichunglau/student-union-lawkit-tw
+cd student-union-lawkit-tw
+python -m lawkit install claude  --dest 你的專案資料夾   # .claude/skills
+python -m lawkit install codex   --dest 你的專案資料夾   # .agents/skills，Cursor、Gemini CLI 亦讀取此處
+python -m lawkit install copilot --dest 你的專案資料夾   # .github/skills
+```
+
+也可以直接在本專案資料夾開啟 AI 工具，它會讀取 `AGENTS.md` 並找到對應技能。各平台細節見 [docs/platforms.md](docs/platforms.md)。
+
+### 三、使用命令列
+
+需要 Python 3.9 以上。
+
+```bash
+# 建立貴校的整套草案（university、college、highschool）
+python -m lawkit new all --school 國立範例大學 --level university --fee 300 --out 法規
+
+# 檢核，並檢查各法規互相引用是否正確
+python -m lawkit lint 法規 --corpus
+
+# 產生修正條文對照表（Word 需先 pip install python-docx）
+python -m lawkit compare 現行.md 修正.md -o 對照表.docx
+
+# 輸出公布版面
+python -m lawkit export 法規/01-charter.md -o 章程.docx
+
+# 產生 API 請求內容（openai 格式亦適用多數相容服務）
+python -m lawkit prompt charter --format openai --model 模型代號 --request "起草章程"
+```
+
+## 改寫前後
+
+> **改寫前**　借用期間原則上以一週為限，情節特殊者得酌予延長。
+
+檢核程式指出：「原則上」沒有拘束力；「酌予」沒有裁量主體及上限。
+
+> **改寫後**　借用期間自領取之日起七日以內。
+> 下一順序無人申請者，借用人得於歸還日前一日以書面申請延長一次，延長期間為七日以內。
+
+完整範例見 [examples](examples/README.md)。
+
+## 範本法規
+
+| 範本 | 條數 | 處理的典型僵局 |
+|---|---|---|
+| [組織章程](templates/01-charter.md) | 42 | 正副會長均出缺、會長不公布、評議委員不足額 |
+| [法規標準法](templates/02-legislation-standards.md) | 30 | 生效日、特別法優先、文字歧義如何解釋 |
+| [行政中心組織法](templates/03-organization-act.md) | 20 | 職掌重疊、卸任不移交、帳號由個人持有 |
+| [學生議會議事程序法](templates/04-council-procedure-act.md) | 30 | 流會、中途離席、委員會不審案 |
+| [選舉罷免法](templates/05-election-recall-act.md) | 42 | 同額競選、得票數相同、系統中斷、選舉爭議 |
+| [評議程序法](templates/06-adjudication-procedure-act.md) | 27 | 迴避後人數不足、機關不執行決定 |
+| [財務法](templates/07-finance-act.md) | 33 | 預算未通過、會長核准自己的請款、個人帳戶 |
+| [重大災害期間應變特別條例](templates/08-special-act.md) | 12 | 何時啟動、何時結束、不能碰的底線 |
+| [活動經費補助辦法](templates/09-regulation-order.md) | 14 | 主觀評分、逾期核銷 |
+
+範本中的門檻、金額及日數是可運作的預設值，不是標準答案。章程的選項及後果見 [決策點說明](skills/tw-sa-charter/references/charter-decisions.md)。
+
+## 檢核規則
+
+| 類別 | 檢查什麼 |
+|---|---|
+| A 明確性 | 不確定用語、門檻分母、期限起算點、「等」字、概括條款、缺少主體、任期起迄 |
+| R 引用 | 引用的條、項、款是否存在，包含跨法規引用 |
+| L 合法性 | 罰鍰、會費與註冊連結、學籍成績、自行調查性別事件、空白授權 |
+| W 用字 | 法律統一用字表及用語表、口語、中國大陸用語、阿拉伯數字 |
+| F 體例 | 條次、款次、標點、分款 |
+| S 結構 | 該類型法規通常應有而缺少的事項 |
+
+全部規則見 [docs/rules.md](docs/rules.md)。確需保留彈性的用語，可加註理由後豁免：
+
+```markdown
+<!-- lawlint: allow A101 理由：第三條已定義重大災害期間 -->
+```
+
+## 在貴會的法規專案自動檢核
+
+```yaml
+# .github/workflows/law.yml
+on: [push, pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chichunglau/student-union-lawkit-tw@main
+        with:
+          path: 法規
+```
+
+## 使用前須知
+
+- 本專案不是法律意見。程式只能找出文字層面的問題，無法判斷政策是否妥當。
+- 各校組織規程對學生會的規定不同。提案前，務必確認貴校採核定或備查，以及應送哪個單位。
+- 國家法令引用查核至中華民國一百十五年十二月二十二日，來源見 [法源與自治界限](shared/legal-boundaries.md)。
+- 技能格式依各平台公開文件製作；不同模型的起草品質會有差異。請以檢核程式及人工審查把關。
+- 把條文貼給 AI 之前，先移除姓名、學號等個人資料。
+
+## 參與
+
+歡迎回報貴校遇過的條文爭議，這是新增檢核規則最好的來源。見 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 授權
+
+程式、技能及文件採 [MIT](LICENSE)。範本條文採 [CC0](LICENSE-TEMPLATES.md)，各校可直接採用，不需標示來源。

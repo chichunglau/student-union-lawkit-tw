@@ -1,0 +1,11 @@
+{
+  "name": "student-union-lawkit-tw",
+  "owner": { "name": "student-union-lawkit-tw contributors" },
+  "plugins": [
+    {
+      "name": "student-union-lawkit-tw",
+      "source": "./",
+      "description": "臺灣學生自治法規撰寫技能"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+name: 國家法令或學校規定變動
+description: 本專案引用之法令已修正，或內容有誤
+labels: [法令更新]
+body:
+  - type: input
+    attributes:
+      label: 法令名稱及條次
+    validations: { required: true }
+  - type: input
+    attributes:
+      label: 官方來源網址
+      description: 全國法規資料庫、司法院或主管機關網站
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: 本專案應修改之處
+    validations: { required: true }

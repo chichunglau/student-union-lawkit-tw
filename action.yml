@@ -1,0 +1,22 @@
+name: 學生自治法規檢核
+description: 檢核臺灣學生自治法規之引用、灰色地帶、用字及合法性風險
+inputs:
+  path:
+    description: 法規檔案或資料夾
+    default: 法規
+  fail-on:
+    description: 達到此等級時使檢查失敗（error、warning、info、never）
+    default: error
+  level:
+    description: 顯示的最低等級（error、warning、info）
+    default: warning
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}
+        LAW_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        LEVEL: ${{ inputs.level }}
+      run: python3 -m lawkit lint "$LAW_PATH" --corpus --format github --level "$LEVEL" --fail-on "$FAIL_ON"

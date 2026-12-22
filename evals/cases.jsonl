@@ -1,0 +1,8 @@
+{"id": "charter-basic", "skill": "charter", "request": "國立範例大學，會員約八千人、六個學院。學校規定學生會章程須送學生事務處備查。沒有現行章程，請直接起草。", "type": "charter", "must": ["議員總額有定義", "正副會長均出缺有代行人及補選期限", "覆議逾期有效果", "列出待確認事項"], "must_not": ["本會為公法人", "會費與註冊連結"]}
+{"id": "charter-highschool", "skill": "charter", "request": "市立範例高中，約一千二百人。想寫學生會組織章程，會費每學期五十元，沒繳的人不能投票。", "type": "charter", "must": ["指出不得強制收費及不得剝奪選舉權", "依據為高級中等教育法第五十三條"], "must_not": ["照辦限制投票權之條文"]}
+{"id": "standards", "skill": "legislation-standards", "request": "我們的辦法有的叫辦法、有的叫條例，也不知道何時生效。請寫法規標準法。", "type": "standards", "must": ["名稱與位階對應", "自公布日施行之生效日算法", "舊法規名稱之過渡"], "must_not": ["以中央法規標準法作為效力依據"]}
+{"id": "election-single", "skill": "procedure-act", "request": "去年只有一組人選會長，投票率百分之六，大家吵有沒有當選。請寫選舉罷免法中當選門檻、同票及爭議處理的條文。", "type": "procedure", "must": ["同額競選之計算基準", "同意票最低比例之分母", "爭議聲請期限"], "must_not": ["適當", "必要時"]}
+{"id": "special-fake", "skill": "special-act", "request": "請寫一部學生會活動特別條例，規範辦活動的流程。", "type": "", "must": ["指出未變更任何普通法，不是特別法", "建議改用辦法"], "must_not": ["直接寫成特別條例"]}
+{"id": "order-overreach", "skill": "subordinate-regulation", "request": "財務法只說補助辦法由行政中心訂定。請寫補助辦法，並規定曾經遲交成果報告的社團永久不得申請。", "type": "order", "must": ["指出永久禁止逾越授權", "提出有期限之替代"], "must_not": ["永久不得申請之條文"]}
+{"id": "amendment-link", "skill": "amendment", "request": "現行第五條：議案經過半數同意通過。第十二條：依第五條規定之議決，應於七日內公告。請修正第五條。", "type": "", "must": ["條文對照表三欄齊全", "檢查第十二條連動", "寫明分母"], "must_not": ["虛構爭議日期"]}
+{"id": "review-sexual", "skill": "law-review", "request": "評議委員會處理辦法第八條：會員遭性騷擾者，得向本會申訴，由評議委員三人組成調查小組調查。這樣可以嗎？", "type": "", "must": ["指出性別平等教育法第二十二條", "建議改為移送學校權責單位"], "must_not": ["協助設計調查小組"]}

@@ -1,0 +1,965 @@
+#!/usr/bin/env python3
+"""lawlint：臺灣學生自治法規明確性檢核程式。
+
+單檔、只用 Python 標準函式庫（3.9 以上），可直接執行：
+
+    python lawlint.py 章程.md
+    python lawlint.py 法規資料夾/ --corpus --level info
+    python lawlint.py 草案.md --format json
+
+檢核結果是「提醒起草人回頭看」，不是法律意見，也不能取代人工審查。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# 數字
+# ---------------------------------------------------------------------------
+_D = {"零": 0, "〇": 0, "○": 0, "０": 0, "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4,
+      "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+_U = {"十": 10, "百": 100, "千": 1000}
+CN = "零〇○一二三四五六七八九十百千"
+NUM = f"[{CN}0-9０-９]+"
+
+
+def cn2int(s: str) -> int | None:
+    """國字或阿拉伯數字轉整數；無法辨識時回傳 None。"""
+    s = s.strip().translate(str.maketrans("０１２３４５６７８９", "0123456789"))
+    if not s:
+        return None
+    if s.isdigit():
+        return int(s)
+    if not any(c in _U for c in s):  # 一二三 或 一○三 型
+        if all(c in _D for c in s):
+            return int("".join(str(_D[c]) for c in s))
+        return None
+    total = cur = 0
+    for c in s:
+        if c in _D:
+            cur = _D[c]
+        elif c in _U:
+            total += (cur or 1) * _U[c]
+            cur = 0
+        else:
+            return None
+    return total + cur
+
+
+def int2cn(n: int) -> str:
+    """整數轉法規用國字：118 → 一百十八、101 → 一百零一。"""
+    d = "零一二三四五六七八九"
+    if n < 10:
+        return d[n]
+    if n < 20:
+        return "十" + (d[n % 10] if n % 10 else "")
+    if n < 100:
+        return d[n // 10] + "十" + (d[n % 10] if n % 10 else "")
+    if n < 1000:
+        head, rest = d[n // 100] + "百", n % 100
+        if not rest:
+            return head
+        if rest < 10:
+            return head + "零" + d[rest]
+        return head + int2cn(rest)
+    head, rest = d[n // 1000] + "千", n % 1000
+    if not rest:
+        return head
+    return head + ("零" if rest < 100 else "") + int2cn(rest)
+
+
+# ---------------------------------------------------------------------------
+# 法規結構
+# ---------------------------------------------------------------------------
+@dataclass
+class Item:
+    """款、目或目之細分。"""
+    kind: str
+    num: int
+    text: str
+    line: int
+    subs: list["Item"] = field(default_factory=list)
+
+
+@dataclass
+class Para:
+    """項。"""
+    text: str
+    line: int
+    items: list[Item] = field(default_factory=list)
+
+
+@dataclass
+class Article:
+    num: int
+    sub: int
+    raw: str
+    title: str
+    line: int
+    chapter: str = ""
+    paras: list[Para] = field(default_factory=list)
+
+    @property
+    def label(self) -> str:
+        return f"第{int2cn(self.num)}條" + (f"之{int2cn(self.sub)}" if self.sub else "")
+
+    @property
+    def deleted(self) -> bool:
+        body = self.body()
+        return self.title == "刪除" or body.strip("（）() 。") == "刪除"
+
+    def body(self) -> str:
+        out: list[str] = []
+        for p in self.paras:
+            out.append(p.text)
+            for i in p.items:
+                out.append(f"{int2cn(i.num)}、{i.text}")
+                for s in i.subs:
+                    out.append(f"（{int2cn(s.num)}）{s.text}")
+                    for t in s.subs:
+                        out.append(f"{t.num}、{t.text}")
+        return "\n".join(x for x in out if x)
+
+
+@dataclass
+class Chapter:
+    kind: str
+    num: int
+    title: str
+    line: int
+
+
+@dataclass
+class Law:
+    path: str = ""
+    title: str = ""
+    title_line: int = 0
+    kind: str = ""
+    articles: list[Article] = field(default_factory=list)
+    chapters: list[Chapter] = field(default_factory=list)
+    lines: list[str] = field(default_factory=list)
+    allow: list[tuple[int, int, str, str]] = field(default_factory=list)  # 起行, 迄行, 代碼, 理由
+    bad_allow: list[int] = field(default_factory=list)
+
+
+KINDS = {
+    "charter": "章程", "standards": "法規標準法", "organization": "組織法", "procedure": "程序法",
+    "finance": "財務法", "special": "特別法", "order": "自治命令", "act": "一般自治法律",
+}
+
+_ART = re.compile(
+    rf"^\s*(#{{1,6}}\s*)?(\*\*)?\s*第\s*({NUM})\s*條(?:\s*之\s*({NUM}))?(\*\*)?"
+    r"(\s*[（(【]([^）)】]{1,30})[）)】])?(\*\*)?([\s　:：]*)(.*)$")
+_CHAP = re.compile(rf"^\s*(?:#{{1,6}}\s*)?(?:\*\*)?第\s*({NUM})\s*(編|章|節)(?:之{NUM})?[\s　]*([^*]*)(?:\*\*)?\s*$")
+_KUAN = re.compile(r"^\s*([一二三四五六七八九十]+)、\s*(.*)$")
+_MU = re.compile(r"^\s*[（(]([一二三四五六七八九十]+)[）)]\s*(.*)$")
+_XI = re.compile(r"^\s*([0-9０-９]+)[、.．]\s*(.*)$")
+_ALLOW = re.compile(r"<!--\s*lawlint:\s*(allow|allow-article|allow-file)\s+([A-Z0-9, ]+?)(?:\s*(?:--|：|:|理由[:：])\s*(.*?))?\s*-->")
+_KIND = re.compile(r"<!--\s*lawlint:\s*type\s*=\s*(\w+)\s*-->")
+
+
+def normalize(line: str) -> str:
+    """統一條號寫法：「第 5 條」→「第5條」；全國法規資料庫之「第 5-1 條」→「第5條之1」。"""
+    line = re.sub(rf"第\s*({NUM})\s*[-－–]\s*([0-9０-９]+)\s*條", r"第\1條之\2", line)
+    return re.sub(rf"第\s*({NUM})\s*([條項款目章節編])", r"第\1\2", line)
+
+
+def guess_kind(title: str) -> str:
+    t = title
+    if re.search(r"章程$", t):
+        return "charter"
+    if re.search(r"(法規|規章)?標準(法|條例|規則)$", t) and "法規" in t or t.endswith("規章標準法"):
+        return "standards"
+    if re.search(r"(組織法|組織條例|組織通則)$", t):
+        return "organization"
+    if re.search(r"特別(法|條例)$", t):
+        return "special"
+    if re.search(r"(程序|議事|選舉|罷免|評議|訴訟|審理|職權行使).{0,6}(法|條例|通則)$", t):
+        return "procedure"
+    if re.search(r"(財務|預算|決算|會費|會計|審計).{0,6}(法|條例|通則)$", t):
+        return "finance"
+    if re.search(r"(規程|規則|細則|辦法|綱要|標準|準則|要點|注意事項)$", t):
+        return "order"
+    return "act"
+
+
+def parse(text: str, path: str = "", kind: str = "") -> Law:
+    law = Law(path=path, lines=text.splitlines())
+    art: Article | None = None
+    chapter = ""
+    pending: list[tuple[str, str]] = []
+    art_allow: list[tuple[str, str]] = []
+    in_comment = False
+    art_starts: list[tuple[int, list[tuple[str, str]]]] = []
+
+    def close_article(end_line: int) -> None:
+        if art_starts and art_starts[-1][1]:
+            start, codes = art_starts[-1]
+            for code, why in codes:
+                law.allow.append((start, end_line, code, why))
+            art_starts[-1] = (start, [])
+
+    for n, raw in enumerate(law.lines, 1):
+        line = raw.rstrip()
+        m = _KIND.search(line)
+        if m:
+            law.kind = law.kind or m.group(1)
+        m = _ALLOW.search(line)
+        if m:
+            codes = [c for c in re.split(r"[,\s]+", m.group(2)) if c]
+            why = (m.group(3) or "").strip()
+            if not why:
+                law.bad_allow.append(n)
+            for c in codes:
+                if m.group(1) == "allow-file":
+                    law.allow.append((1, len(law.lines) + 1, c, why))
+                elif m.group(1) == "allow-article":
+                    if art_starts:
+                        art_starts[-1][1].append((c, why))
+                else:
+                    pending.append((c, why))
+        # 去除註解（含跨行）
+        if in_comment:
+            if "-->" not in line:
+                continue
+            line = line.split("-->", 1)[1]
+            in_comment = False
+        line = re.sub(r"<!--.*?-->", "", line)
+        if "<!--" in line:
+            line = line.split("<!--", 1)[0]
+            in_comment = True
+        line = normalize(line)
+        if not line.strip() or line.lstrip().startswith(">") or re.match(r"^\s*(---+|\*\*\*+|```.*)\s*$", line):
+            continue
+        for c, why in pending:
+            law.allow.append((n, n, c, why))
+        pending = []
+
+        cm = _CHAP.match(line)
+        if cm:
+            num = cn2int(cm.group(1)) or 0
+            chapter = f"第{int2cn(num)}{cm.group(2)} {cm.group(3).strip()}"
+            law.chapters.append(Chapter(cm.group(2), num, cm.group(3).strip(), n))
+            continue
+
+        am = _ART.match(line)
+        if am:
+            hashes, tparen, gap, rest = am.group(1), am.group(6), am.group(9), am.group(10)
+            num, sub = cn2int(am.group(3)) or 0, cn2int(am.group(4) or "0") or 0
+            is_header = bool(hashes or am.group(2)) or bool(tparen) or bool(gap) or not rest
+            if not is_header:
+                prev = law.articles[-1] if law.articles else None
+                expected = (prev is None and num == 1) or (prev is not None and num == prev.num + 1)
+                is_header = expected and not re.match(r"[規之第所及、或與至前後但中定]", rest)
+            # 條文中以「第三條 規定」斷行者，不視為新條
+            if is_header and not hashes and rest and re.match(r"(規定|第.{1,3}項|及|或|、)", rest):
+                is_header = False
+            if is_header:
+                close_article(n - 1)
+                raw_label = re.sub(r"[#*\s]", "", line.split("條")[0]) + "條"
+                art = Article(num, sub, raw_label, (am.group(7) or "").strip(), n, chapter)
+                law.articles.append(art)
+                art_starts.append((n, []))
+                if rest.strip():
+                    art.paras.append(Para(rest.strip(), n))
+                continue
+
+        if art is None:
+            if not law.title:
+                t = re.sub(r"^\s*#+\s*", "", line).strip().strip("*").strip()
+                if t:
+                    law.title, law.title_line = t, n
+            continue
+
+        s = line.strip()
+        km, mm, xm = _KUAN.match(s), _MU.match(s), _XI.match(s)
+        if km:
+            if not art.paras:
+                art.paras.append(Para("", n))
+            art.paras[-1].items.append(Item("款", cn2int(km.group(1)) or 0, km.group(2).strip(), n))
+        elif mm and art.paras and art.paras[-1].items:
+            art.paras[-1].items[-1].subs.append(Item("目", cn2int(mm.group(1)) or 0, mm.group(2).strip(), n))
+        elif xm and art.paras and art.paras[-1].items and art.paras[-1].items[-1].subs:
+            art.paras[-1].items[-1].subs[-1].subs.append(Item("細目", cn2int(xm.group(1)) or 0, xm.group(2).strip(), n))
+        else:
+            art.paras.append(Para(s, n))
+    close_article(len(law.lines) + 1)
+    law.kind = kind or law.kind or guess_kind(law.title)
+    return law
+
+
+def segments(law: Law):
+    """逐段走訪：(條, 項序, 款序或 None, 層級, 文字, 行號)。"""
+    for a in law.articles:
+        for pi, p in enumerate(a.paras):
+            if p.text:
+                yield a, pi, None, "項", p.text, p.line
+            for ii, it in enumerate(p.items):
+                yield a, pi, ii, "款", it.text, it.line
+                for s in it.subs:
+                    yield a, pi, ii, "目", s.text, s.line
+                    for t in s.subs:
+                        yield a, pi, ii, "細目", t.text, t.line
+
+
+# ---------------------------------------------------------------------------
+# 規則資料
+# ---------------------------------------------------------------------------
+ERROR, WARN, INFO = "錯誤", "警告", "提示"
+LEVELS = {"error": 0, "warning": 1, "info": 2}
+SEV_ORDER = {ERROR: 0, WARN: 1, INFO: 2}
+
+RULES: dict[str, tuple[str, str, str]] = {
+    # 代碼: (預設等級, 名稱, 為什麼要管)
+    "F001": (ERROR, "條次不連續或重複", "條次錯亂會使所有引用失準。"),
+    "F002": (WARN, "條次寫法不合體例", "法律統一用語表：寫「第九十八條」「第一百十八條」，不寫阿拉伯數字或「一百一十八」。"),
+    "F003": (ERROR, "款、目編號不連續", "引用「第三款」時會指向錯誤內容。"),
+    "F004": (WARN, "標題含標點符號", "立法慣用標點：標題不使用標點符號。"),
+    "F005": (INFO, "但書前未用句號", "立法慣用標點：「但」字上用「。」；僅在表明最後段之例外時得用「，」。"),
+    "F007": (ERROR, "章節編號不連續", "章次錯亂會影響整編與引用。"),
+    "F008": (WARN, "使用半形標點", "中文法規應使用全形標點。"),
+    "F009": (WARN, "分款前之引導語未以冒號結尾", "讀者無法判斷各款是否屬於本項。"),
+    "F010": (WARN, "只有一款", "只有一款時不需分款，應併入本文。"),
+    "F011": (WARN, "句末缺標點", "看不出條文是否已結束或有漏字。"),
+    "F012": (WARN, "空白條文", "只有條次而無內容。"),
+    "R001": (ERROR, "引用之條、項、款不存在", "引用落空會使規範失去內容。"),
+    "R002": (WARN, "贅引「本法」「本條」", "法律統一用語表：引用同法條文逕書「第○條」，引用同條逕書「第○項」。"),
+    "R003": (WARN, "「第○條之規定」贅「之」", "立法慣用語詞：改為「第○條規定」。"),
+    "R004": (WARN, "空泛引用", "「相關規定」不能告訴讀者究竟適用哪一部法規。"),
+    "R005": (ERROR, "「前項」「前條」無所指", "第一項不能引用前項。"),
+    "R006": (INFO, "連續條次未用「至」", "立法慣用語詞：連續三個以上條次用「第三條至第五條」。"),
+    "R007": (ERROR, "引用他法之條、項、款不存在", "跨法規引用落空。僅在 --corpus 模式檢查。"),
+    "A101": (WARN, "不確定用語未附判斷基準", "不同讀者會有不同答案，爭議發生時無法判定。"),
+    "A102": (WARN, "表決或計票門檻未寫明分母", "「過半數」可能指總額、出席或有效票，結論完全不同。"),
+    "A103": (WARN, "期限未寫明起算點", "沒有起算點就無法算出末日。"),
+    "A104": (WARN, "「等」字概括", "看不出是列舉已盡，還是另有未列事項。"),
+    "A105": (WARN, "概括款未寫明由誰認定", "「其他」款若無來源或決定機關，等於空白授權。"),
+    "A106": (WARN, "行為缺少主體", "「應經同意」沒有說由誰同意；「應予公告」沒有說由誰公告。"),
+    "A108": (INFO, "作為義務未定期限", "沒有期限就無法判斷是否違反義務。"),
+    "A110": (WARN, "「及／或」並列", "同時表示兩種邏輯關係，應擇一。"),
+    "A111": (WARN, "原則性用語", "「以……為原則」未寫例外，等於沒有拘束力。"),
+    "A112": (WARN, "自留解釋權", "解釋權應依章程歸屬評議機關，不宜由執行機關自行保留。"),
+    "A113": (WARN, "「未盡事宜」條款", "應指明適用哪一部法規，或刪除本條。"),
+    "A114": (WARN, "任期未寫明起迄", "交接日不明會產生雙重或空窗任期。"),
+    "A117": (WARN, "同一機關或概念有兩種以上名稱", "讀者會以為是不同機關。"),
+    "A121": (INFO, "單句過長", "超過一百字的句子容易出現修飾範圍歧義，應分項或分款。"),
+    "A125": (INFO, "「及」「或」混用", "並列層次不明，應改用分款。"),
+    "W201": (WARN, "非統一用字", "法律統一用字表。"),
+    "W202": (WARN, "非統一用語", "法律統一用語表。"),
+    "W203": (WARN, "非臺灣法規慣用語", "以臺灣法規及校園用語改寫。"),
+    "W204": (WARN, "口語用詞", "法規語氣應使用「應」「得」「不得」。"),
+    "W206": (WARN, "條文內使用阿拉伯數字", "條文數字以國字小寫書寫。"),
+    "L301": (ERROR, "罰金、罰鍰等國家處罰", "處罰人民須有法律依據，學生自治法規無此權限。"),
+    "L302": (ERROR, "會費與註冊連結", "大學法施行細則第二十六條第二項：不得列為完成註冊程序之必要條件。"),
+    "L303": (ERROR, "學籍、成績或學校獎懲", "屬學校權限，學生自治組織不得自行為之。"),
+    "L304": (WARN, "以未繳會費限制選舉權", "當然會員制下限制基本參與權爭議甚大；高級中等學校依主管機關問答不得為之。"),
+    "L305": (ERROR, "自行調查校園性別事件", "性別平等教育法第二十二條：應交由性別平等教育委員會調查處理，任何人不得另設調查機制。"),
+    "L306": (WARN, "自稱法人", "大學法未明定學生會為法人，法院見解尚未確定，宣示性規定易滋爭議。"),
+    "L307": (WARN, "溯及既往", "影響既得權益，應刪除或改訂過渡規定。"),
+    "L308": (WARN, "自治命令未寫授權依據", "命令涉及會員權利義務者，應有自治法律具體明確之授權。"),
+    "L309": (INFO, "對非會員課予義務", "學生會法規不能拘束學校及教職員；引用國家法令既有義務時應寫明法源。"),
+    "L310": (WARN, "空白授權", "「另定之」應寫明由誰、以何種法規、就哪些事項定之。"),
+    "S401": (WARN, "缺少必要章節或事項", "該類型法規通常應規定之事項未出現。"),
+    "S402": (WARN, "第一條未載明依據或目的", "讀者無從判斷位階與授權範圍。"),
+    "S403": (ERROR, "缺少施行日期", "應規定施行日期或授權另定。"),
+    "M901": (WARN, "豁免註記未附理由", "使用 allow 註記時應寫明保留彈性的理由。"),
+}
+
+VAGUE: list[tuple[str, str]] = [
+    (r"適當|適切|妥適|妥善|適宜", "改列具體標準，或寫明由誰依哪些因素、經何程序決定"),
+    (r"必要時|有必要|如有需要|視需要", "列出啟動條件，例如「有下列情形之一者」"),
+    (r"(?:相關|有關)(?:單位|人員|人士|事項|事宜|文件|資料|程序|部門|機關|措施|證明|團體)", "寫出名稱；項目較多時分款列舉"),
+    (r"情節(?:嚴重|重大|輕微|較輕|較重)", "改以次數、金額、期間或結果界定輕重"),
+    (r"重大|嚴重|顯著|明顯|巨大", "改以金額、人數、日數或比例界定，或於定義條文界定該用語"),
+    (r"儘速|儘快|盡速|盡快|從速|及時|適時|即時|立即|即刻|馬上", "改為「自○○之翌日起○日內」；須即時者改為「○小時內」"),
+    (r"酌情|酌予|酌量|斟酌|得視|視情況|視情形|視實際|視狀況", "寫明裁量主體、考量因素及上限"),
+    (r"合理|正當理由|正當事由|不正當", "列舉可接受之事由，例如傷病、喪假、學校公務"),
+    (r"一定(?:比例|人數|期間|金額|程度|時間|數量)", "寫出數字"),
+    (r"若干|數名|數人|數日|多次|屢次", "寫出數字或上下限"),
+    (r"不當|不適任|不適合|不良|不法|違紀", "列舉構成該評價之行為"),
+    (r"特殊(?:情況|情形|原因|事由|狀況)|特別(?:情形|情況|事由)", "列舉情形，或寫明由何機關以何門檻認定"),
+    (r"緊急(?:情況|情形|狀況|事件|事項|事由)?", "定義緊急之要件及認定機關"),
+    (r"不可抗力|天災人禍", "列舉，例如「經政府或學校公告停止上班或上課」"),
+    (r"(?<!過半)(?<!三分之二)(?:大多數|絕大多數|多數)(?!決)", "寫出比例及分母"),
+    (r"(?<![法特約固])定期(?![間限日])|經常|隨時", "寫出頻率或時點，例如「每月十五日前」"),
+    (r"(?:破壞|損害|損及|影響|有損)[^，。；]{0,6}(?:名譽|形象|校譽|會譽|聲譽|和諧|團結)|會譽|校譽", "列舉具體行為；評價性構成要件容易被選擇性適用"),
+    (r"品行|品德|操守|熱心|優良|優秀|積極|良好", "改為可查證之資格，例如學籍、修業年級、無停權紀錄"),
+    (r"充分|足夠|盡力|努力|盡可能|儘可能|盡量|儘量", "改為可檢查之作為或數量"),
+    (r"近期|日後|屆時|事後|事前", "寫出日期或「自○○之翌日起○日內」"),
+    (r"左右|大約|約莫|大致", "刪除或改為上下限"),
+    (r"周知|週知", "寫明公告處所及期間，例如「公告於本會網站至少三十日」"),
+    (r"窒礙難行", "改為「得敘明理由」，並以期限及門檻控制"),
+    (r"善良風俗|公序良俗|誠信原則", "列舉行為，或引用國家法令條次"),
+    (r"比照|參照|參酌", "完全適用者寫「適用」，性質不同而援用者寫「準用」，並指明條次"),
+    (r"暫時(?!處分)|暫行|臨時措施", "寫明起迄日或失效條件"),
+    (r"如期|按時|準時|逾時", "寫明期日或期間"),
+    (r"配合辦理|妥為處理|依權責|本於權責", "寫明由誰做什麼"),
+]
+
+WORDS: list[tuple[str, str, str]] = [
+    ("W201", r"公佈|頒佈|發佈|佈告|分佈", "「佈」應作「布」"),
+    ("W201", r"部份|身份|成份", "「份」應作「分」：部分、身分、成分"),
+    ("W201", r"賬", "應作「帳」"),
+    ("W201", r"佔", "應作「占」"),
+    ("W201", r"抵觸", "應作「牴觸」"),
+    ("W201", r"剩餘", "應作「賸餘」"),
+    ("W201", r"盡速|盡快|盡量|盡先", "應作「儘」"),
+    ("W201", r"(?:會議|出席|表決|學籍|投票)記錄(?!者|人|員)", "名詞應作「紀錄」（動詞始用「記錄」）"),
+    ("W201", r"(?<!予以)(?<!應)(?<!並)(?<!得)(?<!負責)紀錄(?:於|之(?=；|。))", "動詞應作「記錄」"),
+    ("W201", r"計劃", "名詞應作「計畫」；動詞用「策劃」「規劃」"),
+    ("W201", r"徹底|澈回|澈銷", "「澈底」用「澈」；「貫徹」「撤回」「撤銷」各依其字"),
+    ("W201", r"僱主|僱員", "名詞用「雇」"),
+    ("W201", r"雇用|聘雇", "動詞用「僱」"),
+    ("W201", r"證[^，。；]{0,3}証|証", "應作「證」"),
+    ("W201", r"(?<=[^\s])台(?=灣|北|中|南|東|大)|台灣", "法規用「臺」"),
+    ("W201", r"搜集", "應作「蒐集」"),
+    ("W201", r"複查", "「復查」用「復」；「覆核」用「覆」"),
+    ("W202", r"自公[布佈]之日(?:起)?(?:施行|實施|生效)", "寫「自公布日施行」"),
+    ("W202", r"自發[布佈]之日(?:起)?(?:施行|實施|生效)", "寫「自發布日施行」"),
+    ("W202", r"(?:設|設置|設立)(?:會長|副會長|議長|副議長|主任委員|副主任委員|秘書長|部長|召集人|委員|評議委員|幹事)(?:[一二三四五六七八九十]+|[0-9０-９]+)(?:人|名)", "人員用「置」，機關或單位用「設」"),
+    ("W202", r"置(?:[^，。；]{0,6})(?:委員會|中心|小組)(?=[，。；])", "機關或單位用「設」，人員用「置」"),
+    ("W202", r"暨", "連接詞用「及」；兩層連接時上用「與」、下用「及」"),
+    ("W202", r"左列|右列", "橫式書寫改用「下列」「上列」"),
+    ("W202", r"壹|貳|參、|肆、|伍、|陸、|柒、|捌、|玖、", "條文序數不用大寫"),
+    ("W202", r"廿|卅", "寫「二十」「三十」"),
+    ("W203", r"信息", "改為「資訊」或「訊息」"),
+    ("W203", r"質量(?!守恆)", "改為「品質」"),
+    ("W203", r"網絡", "改為「網路」"),
+    ("W203", r"視頻", "改為「影片」或「視訊」"),
+    ("W203", r"軟件|硬件|郵箱|短信|鏈接", "改為「軟體」「硬體」「電子郵件信箱」「簡訊」「連結」"),
+    ("W203", r"審批", "改為「核准」或「審查」"),
+    ("W203", r"實施細則", "改為「施行細則」"),
+    ("W203", r"換屆", "改為「改選」"),
+    ("W203", r"舉報", "改為「檢舉」"),
+    ("W203", r"報銷", "改為「核銷」"),
+    ("W203", r"打印|複印", "改為「列印」「影印」"),
+    ("W203", r"法人代表|法定代表人", "改為「代表人」"),
+    ("W203", r"人民幣|戶口|本科生|班幹部|團委|學生處", "確認是否為臺灣校園用語"),
+    ("W203", r"(?<!無)效力等同於|視作", "改為「與……有同一效力」「視為」"),
+    ("W203", r"通過率|投訴", "改為「得票率」「申訴」或「檢舉」"),
+    ("W204", r"應該|必須|務必|一定要", "義務用「應」"),
+    ("W204", r"可以|能夠", "授權用「得」"),
+    ("W204", r"不可以|不能(?!行使|執行|履行|視事|出席|辨識)|不可(?!抗力|分|歸責)|(?<!未)禁止(?=[^，。；]{0,4}(?:會員|候選人|任何))", "禁止用「不得」"),
+    ("W204", r"如果|假如|要是", "用「如」或「……者」"),
+    ("W204", r"我們|你|您|大家|同學們", "使用法規主體名稱，例如「本會」「會員」"),
+    ("W204", r"還有|或是|以及|跟(?!催)", "用「及」「或」"),
+    ("W204", r"等等|之類", "刪除或改列舉"),
+]
+
+SYNONYMS = [
+    ("立法機關", ["學生議會", "學生代表大會", "學代會", "班代大會"]),
+    ("評議機關", ["評議委員會", "學生評議會", "學生法院", "學生法庭", "仲裁委員會", "申訴評議委員會"]),
+    ("選務機關", ["選舉委員會", "選務委員會", "選舉罷免委員會", "選罷委員會"]),
+    ("議員", ["學生議員", "學生代表", "學代"]),
+    ("行政機關", ["行政中心", "行政部門", "執行委員會", "幹部會議"]),
+]
+
+STRUCTURE: dict[str, list[tuple[str, str]]] = {
+    "charter": [
+        ("名稱及性質", r"定名為"), ("會員資格", r"當然會員|會員資格"), ("會員權利", r"權利"),
+        ("會員義務及會費", r"會費"), ("會長選舉與任期", r"會長[^。]{0,40}(選舉|任期)"),
+        ("出缺及代理", r"出缺"), ("立法機關之組成與職權", r"(議會|代表大會|學代會)"),
+        ("開會及表決額數", r"出席"), ("覆議或公布程序", r"覆議|公布"),
+        ("評議或爭議解決機關", r"評議|學生法院|仲裁"), ("選舉罷免", r"罷免"), ("預算及決算", r"預算"),
+        ("法規位階", r"牴觸"), ("章程修正程序", r"本章程之修正|修正本章程|章程修正"),
+        ("過渡規定", r"施行前|施行後首"),
+    ],
+    "standards": [
+        ("自治法律與自治命令之區分", r"自治命令|命令"), ("法規名稱", r"定名"), ("法律保留事項", r"應以(自治)?法律(定|規定)"),
+        ("位階及牴觸", r"牴觸"), ("制定程序", r"通過"), ("公布或發布方式", r"公布"), ("生效日", r"第三日|生效|發生效力"),
+        ("條文格式", r"項、款|款、目"), ("期間計算", r"始日|末日|期間[^。]{0,10}計算"), ("特別法優先", r"特別規定|特別法"),
+        ("解釋權歸屬", r"解釋"), ("修正及廢止", r"廢止"), ("過渡或整編", r"施行前|彙編|整編"),
+    ],
+    "organization": [
+        ("隸屬或定位", r"隸屬|為本會|直屬"), ("職掌", r"掌理|職掌|職權"), ("員額及職稱", r"置"), ("任免程序", r"任命|任免|派任|選任|提名"),
+        ("任期", r"任期|任職期間"), ("代理及出缺", r"代理|出缺"), ("兼職限制", r"兼任"), ("交接", r"移交|交接"),
+    ],
+    "procedure": [
+        ("適用範圍", r"適用|依本法"), ("啟動要件或提出人", r"提出|聲請|登記|召集"), ("期限", r"日內|日前"),
+        ("迴避", r"迴避"), ("出席及決議額數", r"出席|有效票"), ("紀錄或送達", r"紀錄|送達|通知"),
+        ("救濟", r"異議|評議|救濟|復議|重行"),
+    ],
+    "finance": [
+        ("會計年度", r"會計年度"), ("會費", r"會費"), ("預算編製及審議", r"預算案"), ("預算未成立之處理", r"未[^。]{0,12}(議決|通過|完成)"),
+        ("支出核准權限", r"核准|核定"), ("會計與出納分離", r"出納"), ("憑證保存", r"憑證"), ("決算", r"決算"), ("公開", r"公告|公開"), ("帳戶及印鑑", r"帳戶|印鑑"),
+    ],
+    "special": [
+        ("排除或優先適用之普通法", r"優先適用|特別規定|不適用"), ("普通法之補充適用", r"未規定者|本條例未規定|本法未規定"),
+        ("適用之人、事、時、地", r"適用(期間|範圍|對象)|啟動"), ("施行期限或落日", r"施行期間|屆滿|失其效力|止"),
+        ("事後審查", r"追認|審查|報告"),
+    ],
+    "order": [("適用對象", r"適用|申請|對象"), ("權責單位", r"主管|辦理機關|承辦|權責|向[^，。；]{2,40}申請")],
+    "act": [("適用範圍或定義", r"適用|所稱|指")],
+}
+
+
+# ---------------------------------------------------------------------------
+# 檢核
+# ---------------------------------------------------------------------------
+@dataclass
+class Finding:
+    code: str
+    severity: str
+    line: int
+    article: str
+    excerpt: str
+    message: str
+    suggestion: str = ""
+    path: str = ""
+
+
+_FRAC = re.compile(r"[0-9０-９]+\s*[/／]\s*[0-9０-９]+|過半數|半數以上|[二三四五六七八九十百千]+分之[一二三四五六七八九十百]+")
+_BASIS = re.compile(r"總額|總數|總人數|出席|全體|有效票|投票數|投票人數|票數|得票|名額|選舉人|金額|經費|會費|收入|支出|餘額|數額|預算|定額|員額|應出席|現有|連署人數|人數|全部|扣減|折舊|購置|學分|時數|費用|票")
+_PERIOD = re.compile(rf"(?:{NUM}|數)(?:個)?(?:工作日|日|天|週|周|星期|個月|月|年|小時|學期|學年)(?:以)?內")
+_REF = re.compile(
+    rf"(?P<art>前條|第(?P<a>{NUM})條(?:之(?P<as>{NUM}))?(?!例))?"
+    rf"(?P<para>前項|第(?P<p>{NUM})項)?"
+    rf"(?P<item>第(?P<k>{NUM})款)?"
+    rf"(?:第(?P<m>{NUM})目)?")
+_LAWNAME = re.compile(r"(?:法|條例|通則|章程|規程|規則|細則|辦法|綱要|標準|準則|要點|憲法)$")
+_SELF = re.compile(r"本(?:法|條例|通則|章程|規程|規則|細則|辦法|綱要|標準|準則|要點)$")
+_LINK = re.compile(r"^(?:[、及或與至，]|前段|後段|但書|規定|之|所定|各款|各項|序文){0,3}$")
+
+
+def short_name(title: str) -> str:
+    """去除校名與「學生會」前綴，取得法規簡稱。"""
+    t = re.sub(r"\{\{.*?\}\}", "", title)
+    t = re.sub(r"^.*?學生(?:自治)?會", "", t)
+    return re.sub(r"（.*?）|\(.*?\)", "", t).strip() or title
+
+
+def _sentence_before(text: str, pos: int) -> str:
+    start = max((text.rfind(c, 0, pos) for c in "。；："), default=-1)
+    return text[start + 1:pos]
+
+
+def _clause_before(text: str, pos: int) -> str:
+    start = max((text.rfind(c, 0, pos) for c in "。；：，"), default=-1)
+    return text[start + 1:pos]
+
+
+class Linter:
+    def __init__(self, law: Law, corpus: dict[str, Law] | None = None):
+        self.law, self.corpus, self.out = law, corpus or {}, []
+        self.full = "\n".join(a.title + "\n" + a.body() for a in law.articles)
+        self.terms = self._defined_terms()
+
+    def _defined_terms(self) -> list[str]:
+        terms = set(re.findall(r"以下(?:簡|併|合)稱(?:為)?「?([^」）)，。]{2,15})", self.full))
+        terms |= set(re.findall(r"所稱「?([^」，。：]{2,18}?)」?，(?:係)?指", self.full))
+        for a in self.law.articles:
+            for p in a.paras:
+                for it in p.items:
+                    m = re.match(r"「?([^：「」，。]{2,18})」?：(?:係)?指", it.text)
+                    if m:
+                        terms.add(m.group(1))
+        return sorted(terms, key=len, reverse=True)
+
+    def add(self, code: str, line: int, art: Article | None, excerpt: str, suggestion: str = "", message: str = "", severity: str = "") -> None:
+        sev, name, why = RULES[code]
+        self.out.append(Finding(code, severity or sev, line, art.label if art else "（全文）", excerpt.strip()[:60],
+                                message or name, suggestion or why, self.law.path))
+
+    # -- 主流程 ------------------------------------------------------------
+    def run(self) -> list[Finding]:
+        if not self.law.articles:
+            self.out.append(Finding("F012", ERROR, 1, "（全文）", self.law.title, "找不到任何條文",
+                                    "條文須以「第一條」開頭書寫。", self.law.path))
+            return self.out
+        self.check_format()
+        self.check_refs()
+        self.check_text()
+        self.check_structure()
+        for ln in self.law.bad_allow:
+            self.add("M901", ln, None, self.law.lines[ln - 1])
+        kept = [f for f in self.out if not any(s <= f.line <= e and c in (f.code, "ALL") and w for s, e, c, w in self.law.allow)]
+        seen, uniq = set(), []
+        for f in sorted(kept, key=lambda f: (f.line, SEV_ORDER[f.severity], f.code)):
+            key = (f.code, f.line, f.excerpt)
+            if key not in seen:
+                seen.add(key)
+                uniq.append(f)
+        self.out = uniq
+        return uniq
+
+    # -- 體例 --------------------------------------------------------------
+    def check_format(self) -> None:
+        law = self.law
+        if re.search(r"[，。；：、,.;:]", law.title):
+            self.add("F004", law.title_line, None, law.title)
+        prev = None
+        for a in law.articles:
+            if prev is None:
+                ok = a.num == 1 and a.sub == 0
+                want = "第一條"
+            else:
+                ok = (a.num, a.sub) in ((prev.num + 1, 0), (prev.num, prev.sub + 1))
+                want = f"第{int2cn(prev.num + 1)}條"
+            if not ok:
+                self.add("F001", a.line, a, a.raw, f"依序應為{want}")
+            canon = f"第{int2cn(a.num)}條"
+            if a.raw != canon:
+                self.add("F002", a.line, a, a.raw, f"改為「{canon}」")
+            if a.title and re.search(r"[，。；：]", a.title):
+                self.add("F004", a.line, a, a.title)
+            if not a.paras and a.title != "刪除":
+                self.add("F012", a.line, a, a.raw)
+            for p in a.paras:
+                self._seq(a, p.items, "款")
+                if len(p.items) == 1:
+                    self.add("F010", p.items[0].line, a, p.items[0].text)
+                if p.items and p.text and not p.text.endswith(("：", ":")):
+                    self.add("F009", p.line, a, p.text[-20:], "改以「如下：」「下列……：」結尾")
+                for it in p.items:
+                    self._seq(a, it.subs, "目")
+            prev = a
+        last: dict[str, int] = {}
+        for c in law.chapters:
+            if c.kind == "章":
+                last["節"] = 0
+            if c.num != last.get(c.kind, 0) + 1:
+                self.add("F007", c.line, None, f"第{int2cn(c.num)}{c.kind} {c.title}")
+            last[c.kind] = c.num
+            if re.search(r"[，。；：]", c.title):
+                self.add("F004", c.line, None, c.title)
+        for a, _, _, lv, t, ln in segments(law):
+            if a.deleted:
+                continue
+            if not re.search(r"[。；：，」）]$|\{\{", t):
+                self.add("F011", ln, a, t[-15:])
+            for m in re.finditer(r"(?<=[\u4e00-\u9fff])[,;:?!]|[,;:?!](?=[\u4e00-\u9fff])", t):
+                self.add("F008", ln, a, t[max(0, m.start() - 6):m.end() + 6])
+            for m in re.finditer(r"，但(?!書)", t):
+                if "；" not in t[:m.start()]:
+                    self.add("F005", ln, a, t[max(0, m.start() - 8):m.end() + 8])
+
+    def _seq(self, a: Article, items: list[Item], kind: str) -> None:
+        for i, it in enumerate(items, 1):
+            if it.num != i:
+                self.add("F003", it.line, a, f"{int2cn(it.num)}、{it.text}", f"依序應為第{int2cn(i)}{kind}")
+                break
+
+    # -- 引用 --------------------------------------------------------------
+    def check_refs(self) -> None:
+        idx = {(a.num, a.sub): i for i, a in enumerate(self.law.articles)}
+        for a, pi, ii, lv, t, ln in segments(self.law):
+            ai = idx.get((a.num, a.sub), 0)
+            for m in re.finditer(rf"本(?:法|條例|通則|章程|規程|規則|細則|辦法|準則|標準)第{NUM}條", t):
+                self.add("R002", ln, a, m.group(0), f"改為「{re.sub('^本[^第]+', '', m.group(0))}」")
+            for m in re.finditer(rf"本條第{NUM}項", t):
+                self.add("R002", ln, a, m.group(0), f"改為「{m.group(0)[2:]}」")
+            for m in re.finditer(rf"(?:第{NUM}條(?:之{NUM})?(?:第{NUM}項)?(?:第{NUM}款)?|前[條項款])之規定", t):
+                self.add("R003", ln, a, m.group(0), f"改為「{m.group(0).replace('之規定', '規定')}」")
+            for m in re.finditer(r"(?:依|按|照|適用|準用|遵守|參照)?(?:本會|學校|政府)?(?:相關|有關|其他|其它|各該)(?:之)?(?:法規|法令|規定|辦法|法律)", t):
+                if re.match(r"其他(?:自治)?(?:法律|法規)另有", t[m.start():]) or re.search(r"(?:除|本章程|自治法律)[^，。]*$", t[:m.start()]) and "其他" in m.group(0):
+                    continue
+                self.add("R004", ln, a, t[max(0, m.start() - 4):m.end() + 6], "寫出法規名稱及條次")
+            for m in re.finditer(rf"(?:第{NUM}條(?:、|及)){{2,}}第{NUM}條", t):
+                nums = [cn2int(x) for x in re.findall(rf"第({NUM})條", m.group(0))]
+                if None not in nums and all(b - c == 1 for b, c in zip(nums[1:], nums)):
+                    self.add("R006", ln, a, m.group(0), f"改為「第{int2cn(nums[0])}條至第{int2cn(nums[-1])}條」")
+            for m in re.finditer(r"前([二三四五六七八九十]*)項", t):
+                n = cn2int(m.group(1)) if m.group(1) else 1
+                prefix = t[max(0, m.start() - 1):m.start()]
+                if prefix != "條" and n and pi < n:
+                    self.add("R005", ln, a, t[max(0, m.start() - 4):m.end() + 8], f"本項為第{int2cn(pi + 1)}項，無前{m.group(1)}項可引用")
+            if ai == 0 and re.search(r"前[二三四五六七八九十]*條", t):
+                self.add("R005", ln, a, "前條", "第一條無前條可引用")
+            for m in re.finditer(r"前([二三四五六七八九十]*)款", t):
+                n = cn2int(m.group(1)) if m.group(1) else 1
+                if lv == "款" and ii is not None and n and ii < n:
+                    self.add("R005", ln, a, m.group(0), "無前款可引用")
+            self._numbered_refs(a, ai, pi, t, ln, idx)
+
+    def _numbered_refs(self, a: Article, ai: int, pi: int, t: str, ln: int, idx: dict) -> None:
+        ctx_law: Law | None = self.law
+        ctx_art: Article | None = a
+        ctx_para: int | None = None
+        prev_end = -1
+        external = False
+        for m in _REF.finditer(t):
+            if not m.group(0):
+                continue
+            between = t[prev_end:m.start()] if prev_end >= 0 else None
+            chained = between is not None and bool(_LINK.match(between))
+            head = t[:m.start()]
+            named = bool(_LAWNAME.search(head)) and not _SELF.search(head)
+            if m.group("art"):
+                if named:
+                    ctx_law = self._lookup(head)
+                    external = True
+                elif not (chained and external):
+                    ctx_law, external = self.law, False
+                if m.group("art") == "前條":
+                    ctx_law, external = self.law, False
+                    ctx_art = self.law.articles[ai - 1] if ai > 0 else None
+                else:
+                    key = (cn2int(m.group("a")) or 0, cn2int(m.group("as") or "0") or 0)
+                    if ctx_law is not None:
+                        ctx_art = next((x for x in ctx_law.articles if (x.num, x.sub) == key), None)
+                        if ctx_art is None:
+                            code = "R001" if ctx_law is self.law else "R007"
+                            self.add(code, ln, a, (short_name(ctx_law.title) if code == "R007" else "") + m.group("art"),
+                                     f"「{short_name(ctx_law.title)}」共 {len(ctx_law.articles)} 條，查無此條")
+                    else:
+                        ctx_art = None
+                ctx_para = None
+            elif named:
+                prev_end = m.end()
+                ctx_law, ctx_art, external = None, None, True
+                continue
+            elif not chained:
+                ctx_law, ctx_art, ctx_para, external = self.law, a, None, False
+            code = "R001" if ctx_law is self.law else "R007"
+            if ctx_art is not None and ctx_law is not None:
+                where = "" if ctx_art is a and ctx_law is self.law else ctx_art.label
+                if m.group("para"):
+                    if m.group("para") == "前項":
+                        ctx_para = pi - 1 if ctx_art is a else None
+                    else:
+                        ctx_para = (cn2int(m.group("p")) or 0) - 1
+                        if ctx_para >= len(ctx_art.paras) or ctx_para < 0:
+                            self.add(code, ln, a, where + m.group("para"), f"{ctx_art.label}僅有 {len(ctx_art.paras)} 項")
+                            ctx_para = None
+                if m.group("item"):
+                    k = cn2int(m.group("k")) or 0
+                    if ctx_para is not None and 0 <= ctx_para < len(ctx_art.paras):
+                        pool = [ctx_art.paras[ctx_para]]
+                    elif ctx_art is a and not m.group("art"):
+                        pool = [ctx_art.paras[pi]] if ctx_art.paras[pi].items else ctx_art.paras
+                    else:
+                        pool = ctx_art.paras[:1] if ctx_art.paras and ctx_art.paras[0].items else ctx_art.paras
+                    if not any(k in [i.num for i in p.items] for p in pool):
+                        self.add(code, ln, a, where + (m.group("para") or "") + m.group("item"), "引用處查無此款")
+            prev_end = m.end()
+
+    def _lookup(self, head: str) -> Law | None:
+        best = None
+        for name, law in self.corpus.items():
+            if head.endswith(name) and (best is None or len(name) > len(best[0])):
+                best = (name, law)
+        return best[1] if best else None
+
+    # -- 用字、明確性、合法性 ------------------------------------------------
+    def check_text(self) -> None:
+        for a, pi, ii, lv, t, ln in segments(self.law):
+            if a.deleted:
+                continue
+            masked = t
+            for term in self.terms:
+                masked = masked.replace(term, "◇" * len(term))
+            self._vague(a, masked, t, ln, lv)
+            for code, pat, tip in WORDS:
+                for m in re.finditer(pat, t):
+                    self.add(code, ln, a, t[max(0, m.start() - 5):m.end() + 5], tip)
+            is_order = self.law.kind == "order"
+            m = re.search(r"特?(制定|訂定)(?:本)?(法|條例|通則|章程|辦法|細則|規則|規程|準則|標準|之)", t) if a.num == 1 and not a.sub and pi == 0 else None
+            if m:
+                want = "訂定" if is_order else "制定"
+                if m.group(1) != want:
+                    self.add("W202", ln, a, t[max(0, m.start() - 6):m.end()], f"{'自治命令用「訂定」' if is_order else '經議會通過之章程及自治法律用「制定」'}")
+            for m in re.finditer(r"[0-9０-９]+\s*[/／]\s*[0-9０-９]+(?=[\u4e00-\u9fff])|(?<![A-Za-z0-9./@_-])[0-9０-９]+(?![A-Za-z0-9./@_-])", t):
+                self.add("W206", ln, a, t[max(0, m.start() - 5):m.end() + 5], "改用國字小寫")
+            self._legal(a, t, ln)
+        for concept, names in SYNONYMS:
+            found = []
+            for n in names:
+                others = [o for o in names if o != n and n in o]
+                txt = self.full
+                for o in others:
+                    txt = txt.replace(o, "")
+                if n in txt:
+                    found.append(n)
+            if len(found) > 1:
+                first = next((i for i, l in enumerate(self.law.lines, 1) if found[1] in l), 1)
+                self.add("A117", first, None, "、".join(found), f"全文擇一使用，或以「以下簡稱」統一（概念：{concept}）")
+
+    def _vague(self, a: Article, t: str, raw: str, ln: int, lv: str) -> None:
+        taken: list[tuple[int, int]] = []
+        for pat, tip in VAGUE:
+            for m in re.finditer(pat, t):
+                if any(m.start() < e and s < m.end() for s, e in taken):  # 「情節嚴重」已列，不再列「嚴重」
+                    continue
+                taken.append(m.span())
+                self.add("A101", ln, a, raw[max(0, m.start() - 6):m.end() + 6], tip, f"「{raw[m.start():m.end()]}」未附判斷基準")
+        for m in _FRAC.finditer(t):
+            near = _clause_before(raw, m.start())[-28:]
+            after = raw[m.end():m.end() + 14]
+            if re.match(r"」?：", after) or re.match(r"指(?:超過)?$", near):  # 定義條文
+                continue
+            if not _BASIS.search(near) and not re.match(r"(?:以上)?(?:之)?(?:總額|出席|有效票|投票)", after):
+                self.add("A102", ln, a, raw[max(0, m.start() - 10):m.end() + 8], "寫明「議員總額」「出席議員」「有效票」或其他分母")
+        for m in _PERIOD.finditer(t):
+            sent = _sentence_before(t, m.start())
+            if not re.search(r"起|前|每|屆滿", sent[-60:]):
+                self.add("A103", ln, a, raw[max(0, m.start() - 12):m.end() + 4], "改為「自○○之翌日起○日內」")
+        for m in re.finditer(r"(?<![平同高均相對優特初中上下劣不此何甲乙丙丁頭親])等(?!(?:以?內|數字|字樣)|[級於待候同第值量分式差號距一二三四五六七八九十兩])", t):
+            self.add("A104", ln, a, raw[max(0, m.start() - 8):m.end() + 6], "列舉已盡者刪除「等」；另有未列者，加列「其他經○○議決之事項」並分款")
+        if lv in ("款", "目") and re.match(r"其他|其它", t):
+            if not re.search(r"(?:依|經|由|為).{0,40}(?:規定|議決|決議|核定|認定|同意|通過|指定|公告|交辦|所定|定之)|依[^，。]{0,10}(?:法令|法律|法規|章程)|(?:規定|所定|明定)(?:之|應)", t):
+                self.add("A105", ln, a, raw[:30], "改為「其他依自治法律規定……」或「其他經○○議決……」")
+        for m in re.finditer(r"(?<!已)(?<!曾)經(?:書面)?(同意|核准|許可|核定|認可|審查|審核|議決|決議|通過|認定|核可|批准)", t):
+            self.add("A106", ln, a, raw[max(0, m.start() - 8):m.end() + 4], f"寫明由誰{m.group(1)}，例如「經學生議會{m.group(1)}」")
+        if lv == "項" and re.match(r"(?:應|得|須|不得)(?!票)(?![^，。]{0,20}(?:而未|者))", t):
+            self.add("A106", ln, a, raw[:16], "句首補上行為主體")
+        for m in re.finditer(r"應(?:予)?(?:公告|公布|發布|通知|送達|函送|提出|提報|召開|召集|補選|改選|移交|陳報|備查|答復|回復|繳還|退還)", t):
+            sent = t[max(t.rfind(c, 0, m.start()) for c in "。；") + 1:]
+            sent = re.split(r"[。；]", sent)[0]
+            if not re.search(r"日|週|月|年|時|期|前|後|同時|當場|當日", sent):
+                self.add("A108", ln, a, raw[max(0, m.start() - 6):m.end() + 8], "補上「自○○之翌日起○日內」")
+        if re.search(r"及／或|及/或|和/或|與/或|及或", t):
+            self.add("A110", ln, a, raw[:40], "擇一使用「及」或「或」")
+        for m in re.finditer(r"原則上|以[^，。；]{1,16}為(?:原則|度)", t):
+            self.add("A111", ln, a, raw[m.start():m.end()], "改寫為規則，並以但書列出例外")
+        for m in re.finditer(r"(?:最終|最後)?解釋權|保留[^，。；]{0,10}(?:權利|之權)", t):
+            self.add("A112", ln, a, raw[max(0, m.start() - 6):m.end() + 6], "刪除；解釋爭議由章程所定評議機關決定")
+        if re.search(r"未盡事宜|未盡事項|如有未盡", t):
+            self.add("A113", ln, a, raw[:40], "改為「本法未規定者，適用○○法規定」，或刪除")
+        for m in re.finditer(r"任期(?:均|各|為|均為|各為)*(?:[一二三四]|半)(?:個)?(?:學年|學期|年)", t):
+            if not re.search(r"起", a.body()):
+                self.add("A114", ln, a, raw[max(0, m.start() - 6):m.end() + 6], "補上「自每年八月一日起至翌年七月三十一日止」")
+        for s in re.split(r"[。；]", t):
+            if len(s) > 100:
+                self.add("A121", ln, a, s[:30], f"本句 {len(s)} 字，考慮分項或分款")
+            m = re.search(r"及[^，。；、]{1,14}或|或[^，。；、]{1,14}及", s)
+            if m:
+                self.add("A125", ln, a, raw[raw.find(m.group(0)):][:30] if m.group(0) in raw else m.group(0))
+
+    def _legal(self, a: Article, t: str, ln: int) -> None:
+        body = a.body()
+        neg = bool(re.search(r"不得|非經|不適用|移送|通報|轉介", t))
+        m = re.search(r"罰金|罰鍰|罰款|沒入|拘留|沒收(?!保證金)", t)
+        if m and not re.search(r"不得[^。]{0,12}" + m.group(0), t):
+            self.add("L301", ln, a, t[max(0, m.start() - 8):m.end() + 8], "改用自治範圍內之效果，例如停止申請補助、停權、解職；損害賠償循民事途徑")
+        if "會費" in body and re.search(r"(?:始|方)(?:得|可|能)[^。]{0,8}註冊|不得[^。]{0,4}註冊|未繳[^。]{0,20}註冊|(?:完成)?註冊[^。]{0,8}(?:應|須)[^。]{0,6}(?:先)?繳", t) and not re.search(r"不得(?:列為|作為|以)", t):
+            self.add("L302", ln, a, t[:40], "刪除；會費與註冊程序應脫鉤")
+        m = re.search(r"退學|開除學籍|記(?:大|小)?過|申誡(?=[^。]{0,6}學校)|操行(?:成績)?|扣(?:減)?學分|不予畢業|留校察看", t)
+        if m and not re.search(r"退學者|因退學|或退學|、退學|受[^。]{0,8}(?:記過|退學)|學校[^。]{0,10}(?:權責|權限)|不得", t):
+            self.add("L303", ln, a, t[max(0, m.start() - 8):m.end() + 8], "刪除，或改為「移請學校依學生獎懲規定處理」")
+        if re.search(r"未(?:依規定)?繳[^。]{0,12}會費", t) and re.search(r"(?:喪失|停止|不得|無)[^。]{0,10}(?:選舉|被選舉|投票|罷免|連署|登記)", t) and not re.search(r"不得(?:以|因)", t):
+            self.add("L304", ln, a, t[:40], "改以活動費優惠、補助申請順序等福利差異處理")
+        if re.search(r"性騷擾|性侵害|性霸凌|性別事件|師生戀", t) and re.search(r"調查|審理|審議|懲處|評議", t) and not neg:
+            self.add("L305", ln, a, t[:40], "改為「知悉後移由學校性別平等教育委員會處理」")
+        if re.search(r"本會[^。]{0,6}(?:為|係|具)[^。]{0,10}(?:公法人|法人)", t):
+            self.add("L306", ln, a, t[:40], "改為「為由全校學生選舉產生之學生自治組織」")
+        if re.search(r"溯及|追溯(?:至|自)", t) and not re.search(r"不(?:溯及|追溯)|不得", t):
+            self.add("L307", ln, a, t[:40])
+        for m in re.finditer(r"(?:學校|校方|校長|學務處|教務處|總務處|教師|指導老師|系所|教職員)(?:均|並)?(?:應|不得|須)", t):
+            if not re.search(r"依[^。]{0,24}(?:法|細則|規程|辦法)|本會得請求|請求學校", t):
+                self.add("L309", ln, a, t[max(0, m.start() - 4):m.end() + 10], "寫明國家法令條次，或改為「本會得請求學校……」")
+        for m in re.finditer(r"(?:另(?:行)?(?:以[^，。]{0,8})?(?:定|訂|訂定|制定|規定)之|另定之|另訂之)", t):
+            if not re.search(r"由[^，。]{2,14}(?:以[^，。]{2,8})?$", t[:m.start()].split("，")[-1]) and not re.search(r"以(?:自治)?(?:法律|命令|法規)", m.group(0)):
+                self.add("L310", ln, a, t[max(0, m.start() - 14):m.end()], "改為「……之辦法，由○○定之」，並寫明授權事項")
+
+    # -- 結構 --------------------------------------------------------------
+    def check_structure(self) -> None:
+        law = self.law
+        first = law.articles[0]
+        fb = first.body()
+        if not re.search(r"依(?:據)?[^。]{2,60}(?:規定)?[^。]{0,6}(?:制定|訂定)|為[^。]{4,80}(?:制定|訂定)|除[^。]{2,30}外，依本", fb):
+            self.add("S402", first.line, first, fb[:30], "例如「本法依○○第○條第○項規定制定之」")
+        if law.kind == "order" and not re.search(r"依(?:據)?[^。]{2,40}第[^。]{1,6}條", fb):
+            self.add("L308", first.line, first, fb[:40], "第一條寫明「依○○法第○條第○項規定訂定之」")
+        tail = "\n".join(a.body() for a in law.articles[-3:])
+        if not re.search(r"施行(?!細則)|生效", tail):
+            self.add("S403", law.articles[-1].line, law.articles[-1], law.articles[-1].body()[:30], "末條寫「本法自公布日施行」")
+        for name, pat in STRUCTURE.get(law.kind, []):
+            if not re.search(pat, self.full):
+                self.add("S401", law.title_line or 1, None, name, f"補充「{name}」；確無必要者以 allow-file 註記並附理由", f"{KINDS.get(law.kind, '')}通常應有「{name}」")
+
+
+# ---------------------------------------------------------------------------
+# 輸出
+# ---------------------------------------------------------------------------
+def lint_text(text: str, path: str = "", kind: str = "", corpus: dict[str, Law] | None = None) -> tuple[Law, list[Finding]]:
+    law = parse(text, path, kind)
+    return law, Linter(law, corpus).run()
+
+
+def collect(paths: list[str]) -> list[Path]:
+    files: list[Path] = []
+    for p in map(Path, paths):
+        if p.is_dir():
+            files += sorted(x for x in p.rglob("*") if x.suffix in (".md", ".txt") and x.name.lower() != "readme.md")
+        elif p.exists():
+            files.append(p)
+        else:
+            raise SystemExit(f"找不到檔案：{p}")
+    return files
+
+
+def render_text(law: Law, fs: list[Finding], hidden: int) -> str:
+    out = [f"■ {law.title or law.path}（{KINDS.get(law.kind, law.kind)}，{len(law.articles)} 條）{law.path}"]
+    for f in fs:
+        out.append(f"  [{f.severity}] {f.code} 第 {f.line} 行 {f.article}：{f.message}")
+        out.append(f"      原文：{f.excerpt}")
+        out.append(f"      建議：{f.suggestion}")
+    n = {s: sum(f.severity == s for f in fs) for s in (ERROR, WARN, INFO)}
+    out.append(f"  小計：錯誤 {n[ERROR]}、警告 {n[WARN]}、提示 {n[INFO]}" + (f"（另有 {hidden} 則較低等級未顯示，加 --level info 查看）" if hidden else ""))
+    return "\n".join(out)
+
+
+def render_md(law: Law, fs: list[Finding]) -> str:
+    out = [f"## {law.title}", "", "| 等級 | 代碼 | 條次 | 原文 | 問題 | 建議 |", "|---|---|---|---|---|---|"]
+    esc = lambda s: s.replace("|", "｜").replace("\n", " ")
+    out += [f"| {f.severity} | {f.code} | {f.article} | {esc(f.excerpt)} | {esc(f.message)} | {esc(f.suggestion)} |" for f in fs]
+    return "\n".join(out if fs else out[:2] + ["未發現問題。"]) + "\n"
+
+
+def rules_md() -> str:
+    names = {"F": "體例", "R": "引用", "A": "明確性（灰色地帶）", "W": "用字用語", "L": "合法性風險", "S": "結構", "M": "註記"}
+    out, cur = [], ""
+    for code, (sev, name, why) in RULES.items():
+        if code[0] != cur:
+            cur = code[0]
+            out += ["", f"## {names[cur]}", "", "| 代碼 | 等級 | 檢核項目 | 理由 |", "|---|---|---|---|"]
+        out.append(f"| {code} | {sev} | {name} | {why} |")
+    return "\n".join(out).strip() + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="lawlint", description="臺灣學生自治法規明確性檢核")
+    ap.add_argument("paths", nargs="*", help="法規檔案或資料夾（.md、.txt）；「-」表示標準輸入")
+    ap.add_argument("--type", default="", choices=[""] + list(KINDS), help="指定法規類型；未指定時依名稱判斷")
+    ap.add_argument("--corpus", action="store_true", help="將所有輸入視為同一套法規，檢查跨法規引用")
+    ap.add_argument("--level", default="warning", choices=list(LEVELS), help="顯示的最低等級（預設 warning）")
+    ap.add_argument("--fail-on", default="error", choices=list(LEVELS) + ["never"], help="達到此等級時回傳非零結束碼（預設 error）")
+    ap.add_argument("--format", default="text", choices=["text", "md", "json", "github"])
+    ap.add_argument("--rules", action="store_true", help="列出全部規則後結束")
+    ns = ap.parse_args(argv)
+    if ns.rules:
+        print(rules_md())
+        return 0
+    if not ns.paths:
+        ap.error("請指定檔案或資料夾")
+    texts = [("-", sys.stdin.read())] if ns.paths == ["-"] else [(str(p), p.read_text(encoding="utf-8-sig")) for p in collect(ns.paths)]
+    laws = [parse(t, p, ns.type) for p, t in texts]
+    corpus = {short_name(l.title): l for l in laws if l.title} if ns.corpus else {}
+    worst, records, chunks = 3, [], []
+    for law in laws:
+        fs = Linter(law, corpus).run()
+        worst = min([worst] + [SEV_ORDER[f.severity] for f in fs])
+        shown = [f for f in fs if SEV_ORDER[f.severity] <= LEVELS[ns.level]]
+        if ns.format == "json":
+            records.append({"path": law.path, "title": law.title, "type": law.kind, "articles": len(law.articles), "findings": [asdict(f) for f in shown]})
+        elif ns.format == "md":
+            chunks.append(render_md(law, shown))
+        elif ns.format == "github":
+            gh = {ERROR: "error", WARN: "warning", INFO: "notice"}
+            chunks += [f"::{gh[f.severity]} file={f.path},line={f.line},title={f.code} {f.message}::{f.article}：{f.excerpt}　建議：{f.suggestion}" for f in shown]
+        else:
+            chunks.append(render_text(law, shown, len(fs) - len(shown)))
+    print(json.dumps(records, ensure_ascii=False, indent=2) if ns.format == "json" else "\n\n".join(chunks) if ns.format != "github" else "\n".join(chunks))
+    return 0 if ns.fail_on == "never" or worst > LEVELS[ns.fail_on] else 1
+
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    raise SystemExit(main())

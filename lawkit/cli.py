@@ -1,0 +1,76 @@
+"""lawkit 命令列入口。"""
+from __future__ import annotations
+
+import argparse
+import shutil
+import sys
+from pathlib import Path
+
+from . import __version__, export, lawcompare, lawlint, prompt, scaffold
+
+TARGETS = {
+    "claude": ".claude/skills",
+    "codex": ".agents/skills",
+    "cursor": ".agents/skills",
+    "gemini": ".agents/skills",
+    "copilot": ".github/skills",
+    "generic": ".agents/skills",
+}
+
+
+def install(target: str, dest: str, only: list[str]) -> str:
+    src = Path(__file__).resolve().parent.parent / "skills"
+    if not src.is_dir():
+        raise SystemExit("找不到 skills 資料夾；install 指令須於下載的原始碼目錄執行。")
+    root = Path(dest).expanduser() / TARGETS[target]
+    names = [p.name for p in sorted(src.iterdir()) if (p / "SKILL.md").exists() and (not only or p.name in only)]
+    if not names:
+        raise SystemExit("沒有符合名稱的技能。")
+    for n in names:
+        shutil.copytree(src / n, root / n, dirs_exist_ok=True)
+    return f"已將 {len(names)} 個技能安裝至 {root}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["lint"]:
+        return lawlint.main(argv[1:])
+    if argv[:1] == ["compare"]:
+        return lawcompare.main(argv[1:])
+    ap = argparse.ArgumentParser(prog="lawkit", description="臺灣學生自治法規撰寫工具包")
+    ap.add_argument("--version", action="version", version=__version__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("lint", help="檢核條文（引用、灰色地帶、用字、合法性、結構）", add_help=False)
+    sub.add_parser("compare", help="產生修正條文對照表", add_help=False)
+    p = sub.add_parser("new", help="由範本建立法規草案")
+    p.add_argument("kind", choices=["all", *scaffold.TEMPLATES], help="法規類型；all 為整套九部")
+    p.add_argument("--school", required=True, help="學校全銜，例如「國立範例大學」")
+    p.add_argument("--level", default="university", choices=list(scaffold.LEVELS), help="學制：大學、專科、高級中等學校")
+    p.add_argument("--fee", type=int, default=300, help="每學期會費（元），預設 300")
+    p.add_argument("--out", default="法規", help="輸出資料夾，預設「法規」")
+    p = sub.add_parser("export", help="輸出公布用版面（.txt、.html、.docx）")
+    p.add_argument("src")
+    p.add_argument("-o", "--output", required=True)
+    p = sub.add_parser("prompt", help="輸出各 AI 平台可用的提示詞或 API 請求內容")
+    p.add_argument("skill", nargs="?", help="技能名稱；省略時列出全部")
+    p.add_argument("--format", default="text", choices=prompt.FORMATS)
+    p.add_argument("--request", default="", help="使用者需求")
+    p.add_argument("--model", default="MODEL_ID", help="模型代號，依各供應商文件填寫")
+    p = sub.add_parser("install", help="將技能複製到 AI 工具會讀取的資料夾")
+    p.add_argument("target", choices=list(TARGETS))
+    p.add_argument("--dest", default=".", help="專案根目錄；填 ~ 為個人全域安裝")
+    p.add_argument("--only", nargs="*", default=[], help="只安裝指定技能")
+    ns = ap.parse_args(argv)
+    if ns.cmd == "new":
+        made = scaffold.create(ns.kind, ns.school, ns.level, ns.fee, ns.out)
+        print("已建立：\n" + "\n".join(f"  {f}" for f in made))
+    elif ns.cmd == "export":
+        print(export.export(ns.src, ns.output))
+    elif ns.cmd == "prompt":
+        print(prompt.render(ns.skill, ns.format, ns.request, ns.model) if ns.skill else "\n".join(prompt.available()))
+    elif ns.cmd == "install":
+        print(install(ns.target, ns.dest, ns.only))
+    return 0
