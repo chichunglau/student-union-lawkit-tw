@@ -22,21 +22,22 @@ from lawkit.system import SYSTEMS, UNION, UNION_OUT  # noqa: E402
 SHARED = ["workflow.md", "clarity.md", "constitutional-gate.md", "wording.md", "format.md", "legal-boundaries.md"]
 # 公文及裁判書不使用條文體例，只附需要的準則
 SHARED_FOR = {k: ["constitutional-gate.md", "wording.md", "legal-boundaries.md"] for k in ("tw-sa-official-document", "tw-sa-judgment")}
-# 體制比較只供章程及規劃技能使用
-EXTRA = {k: ["governance-models.md"] for k in ("tw-sa-charter", "tw-sa-law-planner")}
+# 只供部分技能使用的共用文件
+EXTRA = {"tw-sa-charter": ["governance-models.md", "contested-clauses.md"], "tw-sa-law-planner": ["governance-models.md", "contested-clauses.md"],
+         "tw-sa-law-review": ["contested-clauses.md"]}
 VARIANTS = {k: f for k, (_, _, f) in SYSTEMS.items() if f}
 ASSETS = {
     "tw-sa-charter": ["01-charter.md"],
-    "tw-sa-legislation-standards": ["02-legislation-standards.md"],
-    "tw-sa-organization-act": ["03-organization-act.md"],
-    "tw-sa-procedure-act": ["04-council-procedure-act.md", "05-election-recall-act.md", "06-adjudication-procedure-act.md"],
+    "tw-sa-legislation-standards": ["02-legislation-standards.md", "12-information-privacy-act.md", "13-handover-act.md"],
+    "tw-sa-organization-act": ["03-organization-act.md", "10-council-organization-act.md"],
+    "tw-sa-procedure-act": ["04-council-procedure-act.md", "05-election-recall-act.md", "06-adjudication-procedure-act.md", "11-student-representative-act.md"],
     "tw-sa-finance-act": ["07-finance-act.md"],
     "tw-sa-special-act": ["08-special-act.md"],
-    "tw-sa-subordinate-regulation": ["09-regulation-order.md"],
+    "tw-sa-subordinate-regulation": ["09-regulation-order.md", "14-office-rules.md", "15-equipment-loan-order.md"],
     "tw-sa-official-document": ["letter-to-school.md", "letter-decision.md", "notice.md", "meeting.md", "memo.md", "decree.md", "minutes.md"],
     "tw-sa-judgment": ["judgment-annul.md", "judgment-conflict.md", "ruling-dismiss.md", "ruling-provisional.md"],
 }
-SCRIPTS = {"tw-sa-law-planner": [], "tw-sa-amendment": ["lawlint.py", "lawcompare.py"],
+SCRIPTS = {"tw-sa-law-planner": [], "tw-sa-charter": ["lawlint.py", "deadline.py"], "tw-sa-law-review": ["lawlint.py", "deadline.py"], "tw-sa-amendment": ["lawlint.py", "lawcompare.py"],
            "tw-sa-official-document": ["lawlint.py", "doclint.py"], "tw-sa-judgment": ["lawlint.py", "doclint.py"]}
 
 

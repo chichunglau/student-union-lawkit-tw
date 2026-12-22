@@ -10,6 +10,7 @@ from .system import SYSTEMS, UNION, UNION_OUT, Overlay
 LEVELS = {
     "university": {
         "設立依據": "大學法第三十三條第二項",
+        "學生代表依據": "大學法第三十三條第一項",
         "會費條款": "會員應依財務法規定繳納會費。",
         "選舉區": "各學院",
         "代表單位": "各學系、獨立研究所及學位學程",
@@ -19,6 +20,7 @@ LEVELS = {
     },
     "college": {
         "設立依據": "專科學校法第四十二條第二項",
+        "學生代表依據": "專科學校法第二十一條第二項及第四十二條第一項",
         "會費條款": "會員應依財務法規定繳納會費。",
         "選舉區": "各科",
         "代表單位": "各科",
@@ -28,6 +30,7 @@ LEVELS = {
     },
     "highschool": {
         "設立依據": "高級中等教育法第五十三條第一項",
+        "學生代表依據": "高級中等教育法第二十五條第二項及第五十五條",
         "會費條款": "會員得自由決定是否繳納會費，本會不得強制收取。",
         "選舉區": "各年級",
         "代表單位": "各班",
@@ -47,6 +50,12 @@ TEMPLATES = {
     "finance": "07-finance-act.md",
     "special": "08-special-act.md",
     "order": "09-regulation-order.md",
+    "council-organization": "10-council-organization-act.md",
+    "representative": "11-student-representative-act.md",
+    "information": "12-information-privacy-act.md",
+    "handover": "13-handover-act.md",
+    "office-rules": "14-office-rules.md",
+    "equipment": "15-equipment-loan-order.md",
 }
 
 DOCUMENTS = {

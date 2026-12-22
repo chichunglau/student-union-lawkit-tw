@@ -56,6 +56,7 @@ metadata:
 |---|---|---|
 | 規範「學生會是什麼、權力怎麼分」 | 章程 | `tw-sa-charter` |
 | 規範「法規怎麼制定、生效、解釋」 | 法規標準法 | `tw-sa-legislation-standards` |
+| 規範資訊公開、個人資料或職務移交 | 共通性法律 | `tw-sa-legislation-standards` |
 | 規範「某機關設哪些單位、置哪些人、做什麼」 | 組織法 | `tw-sa-organization-act` |
 | 規範「依什麼步驟作成決定」 | 程序法 | `tw-sa-procedure-act` |
 | 規範「錢怎麼收、怎麼花、怎麼查」 | 財務法 | `tw-sa-finance-act` |
@@ -70,17 +71,22 @@ metadata:
 
 ## 步驟四：立法順序
 
+整套法規分七組，各組已有哪些範本、哪些視需要再訂，見 `references/regulation-map.md`。
+
 新成立或全面整理者，依下列順序：
 
 1. 章程
 2. 法規標準法（其後的法規都依它的格式及生效規定）
 3. 選舉罷免法（沒有它就產生不了合法的機關）
-4. 學生議會議事程序法
+4. 學生議會議事程序法、學生議會組織法
 5. 財務法
 6. 行政中心組織法
 7. 評議程序法
-8. 自治命令
-9. 特別法（普通法施行後，確認有例外需求才訂）
+8. 學生代表產生法
+9. 職務移交通則（應於當屆任期屆滿前完成）
+10. 資訊公開及個人資料保護法
+11. 自治命令：處務規程、補助辦法、器材借用辦法
+12. 特別法（普通法施行後，確認有例外需求才訂）
 
 會員未滿五百人或實際幹部未滿十五人者，建議先完成第一項至第五項；並採 B 兩權制加臨時評議，不必維持常設評議委員會。
 
@@ -93,7 +99,9 @@ metadata:
 
 ## 必讀
 
-- `references/governance-models.md`：六種體制之組成、利弊、適用情形及法規界限。
+- `references/governance-models.md`：七種體制之組成、利弊、適用情形及法規界限。
+- `references/contested-clauses.md`：十八項爭議條款之推演，供比較不同設計。
+- `references/regulation-map.md`：法規七大組、必備判斷標準及可合併之法規。
 - `references/workflow.md`：共同流程、交付內容及人工檢核表。
 - `references/clarity.md`：七問法、灰色地帶對照表、歧義壓力測試。
 - `references/wording.md`：用字用語。

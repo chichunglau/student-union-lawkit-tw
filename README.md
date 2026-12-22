@@ -7,8 +7,9 @@
 「過半數同意」是議員總額的一半，還是出席議員的一半？會長收到法案後不公布也不退回，接下來怎麼辦？學生自治的爭議，多半不是有人違法，而是條文沒寫清楚。本專案提供：
 
 - **十二個 AI 撰寫技能**：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案、審查、整體規劃，以及公文、裁判書。
-- **九部互相引用的範本法規**：共二百五十條，可直接改成貴校版本。
-- **六種體制任選**：三權、兩權、內閣、混合、理監事、多校區聯邦，各有整套範本，並說明利弊。
+- **十五部互相引用的範本法規**：共三百四十二條，可直接改成貴校版本。
+- **七種體制任選**：三權、兩權、內閣、混合、理監事、多校區聯邦、半總統，各有整套範本，並說明利弊。
+- **爭議條款推演**：十八個常見爭議代入實際人數及日期走一遍，說明兩邊的理由及建議寫法。
 - **十一份公文及裁判書範本**：函、公告、開會通知單、簽、令、會議紀錄、評議決定書、裁定書。
 - **檢核程式**：找出灰色地帶、引用錯誤、用字錯誤及結構缺漏。不需連網，不需安裝其他套件。
 - **防違憲攔截**：有違憲疑義、牴觸章程或逾越自治權限的條文，程式拒絕輸出定稿，並提出合憲寫法。
@@ -28,9 +29,9 @@
 |---|---|
 | 不確定從哪裡開始 | [law-planner.md](prompts/law-planner.md) |
 | 學生會章程 | [charter.md](prompts/charter.md) |
-| 法規標準法 | [legislation-standards.md](prompts/legislation-standards.md) |
+| 法規標準法、資訊公開及個資、職務移交 | [legislation-standards.md](prompts/legislation-standards.md) |
 | 組織法 | [organization-act.md](prompts/organization-act.md) |
-| 議事、選舉罷免、評議程序 | [procedure-act.md](prompts/procedure-act.md) |
+| 議事、選舉罷免、學生代表、評議程序 | [procedure-act.md](prompts/procedure-act.md) |
 | 會費、預算、核銷 | [finance-act.md](prompts/finance-act.md) |
 | 特別法、特別條例 | [special-act.md](prompts/special-act.md) |
 | 辦法、細則、規則 | [subordinate-regulation.md](prompts/subordinate-regulation.md) |
@@ -75,6 +76,9 @@ python -m lawkit gate 法規
 
 # 產生修正條文對照表（Word 需先 pip install python-docx）
 python -m lawkit compare 現行.md 修正.md -o 對照表.docx
+
+# 計算期限：自十月十八日之翌日起十日內，末日是哪一天
+python -m lawkit deadline 116-10-18 10
 
 # 輸出公布版面；有攔截事項時拒絕輸出
 python -m lawkit export 法規/07-finance-act.md --charter 法規/01-charter.md -o 財務法.docx
@@ -123,10 +127,11 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 |---|---|---|---|---|
 | A 三權總統制（預設） | 直選會長、學生議會、評議委員會 | 權責最清楚，爭議有中立機關 | 需要的人最多 | [templates](templates) |
 | B 兩權制加臨時評議 | 直選會長、學生議會；有案件才抽籤組成評議小組 | 人力需求低 | 日常只有議會制衡，個案見解可能不一致 | [two-branch](systems/two-branch) |
-| C 雙首長內閣制 | 直選會長對外代表；議會選出執行長領導行政 | 行政與議會較不易僵持 | 監督容易流於形式 | [cabinet](systems/cabinet) |
+| C 議會內閣制 | 直選會長對外代表；議會選出執行長領導行政 | 行政與議會較不易僵持 | 監督容易流於形式 | [cabinet](systems/cabinet) |
 | D 混合制 | 同 A，部會首長須經議會同意 | 個別部會也能究責 | 人事同意可能成為籌碼 | [hybrid](systems/hybrid) |
 | E 理監事制 | 理事會、會員代表大會、監事會 | 不由一人獨斷，代表較易產生 | 合議較慢，責任分散 | [assembly](systems/assembly) |
 | F 多校區聯邦制 | 總會加各校區分會 | 小校區不被淹沒 | 職位最多，全校決議較慢 | [federal](systems/federal) |
+| G 半總統制 | 直選會長掌管財務處等直屬機關；會長提名、議會同意的執行長領導內閣；選舉委員會獨立 | 管帳與花錢分開；可只換執行長 | 權限容易重疊，職位多 | [semi-presidential](systems/semi-presidential) |
 
 全國採用情形、各校實例、所需人數及法規界限，見[體制選項說明](shared/governance-models.md)。只用聊天視窗者，選定後將該資料夾的 `01-charter.md` 連同 [`prompts/charter.md`](prompts/charter.md) 一起提供給 AI。
 
@@ -143,10 +148,16 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 | [財務法](templates/07-finance-act.md) | 33 | 預算未通過、會長核准自己的請款、個人帳戶 |
 | [重大災害期間應變特別條例](templates/08-special-act.md) | 12 | 何時啟動、何時結束、不能碰的底線 |
 | [活動經費補助辦法](templates/09-regulation-order.md) | 14 | 主觀評分、逾期核銷 |
+| [學生議會組織法](templates/10-council-organization-act.md) | 14 | 秘書處無人負責、調查權沒有界限 |
+| [學生代表產生法](templates/11-student-representative-act.md) | 16 | 代表由誰選、能否自行判斷、缺席 |
+| [資訊公開及個人資料保護法](templates/12-information-privacy-act.md) | 20 | 拒絕公開的理由、個資留存多久、外洩通知 |
+| [職務移交通則](templates/13-handover-act.md) | 16 | 找不到接收人、帳號綁在個人手機、逾期不移交 |
+| [行政中心處務規程](templates/14-office-rules.md) | 14 | 公文沒人回、誰有權核決、刪除批評留言 |
+| [器材借用辦法](templates/15-equipment-loan-order.md) | 12 | 毀損賠償、逾期歸還 |
 
 上表為 A 三權總統制；其他體制的條數相同，F 另有總章程三十二條。
 
-範本中的門檻、金額及日數是可運作的預設值，不是標準答案。章程的選項及後果見 [決策點說明](skills/tw-sa-charter/references/charter-decisions.md)。
+範本中的門檻、金額及日數是可運作的預設值，不是標準答案。章程的選項及後果見 [決策點說明](skills/tw-sa-charter/references/charter-decisions.md)；門檻、不信任、覆議、罷免、選務隸屬等爭議設計見 [爭議條款推演](shared/contested-clauses.md)；還需要哪些法規見 [法規體系表](skills/tw-sa-law-planner/references/regulation-map.md)。
 
 ## 檢核規則
 
@@ -187,7 +198,7 @@ jobs:
 - 本專案不是法律意見。程式只能找出文字層面的問題，無法判斷政策是否妥當。
 - 公文及裁判書技能只協助撰寫學生自治組織自己的文書，不得用於冒用學校、政府機關或國家法院名義。評議結果應由評議委員決定，不由 AI 決定。
 - 各校組織規程對學生會的規定不同。提案前，務必確認貴校採核定或備查，以及應送哪個單位。
-- 國家法令引用查核至中華民國一百十五年十二月二十二日，來源見 [法源與自治界限](shared/legal-boundaries.md)。
+- 國家法令引用查核至中華民國一百十五年十二月二十三日，來源見 [法源與自治界限](shared/legal-boundaries.md)。
 - 技能格式依各平台公開文件製作；不同模型的起草品質會有差異。請以檢核程式及人工審查把關。
 - 把條文貼給 AI 之前，先移除姓名、學號等個人資料。
 

@@ -1,6 +1,6 @@
 ---
 name: tw-sa-procedure-act
-description: "撰寫臺灣學生自治的程序法：學生議會議事程序（召集、讀會、表決、復議、質詢）、選舉罷免程序（公告、登記、競選、投開票、當選門檻、連署罷免、選舉爭議）、評議程序（聲請、受理、迴避、審理、決定、重行評議）。使用者提到議事規則、選舉罷免法、選罷法、選舉辦法、罷免連署、學生法院審理、評議規則、申訴或仲裁程序、流會、同額競選、表決方式時使用。"
+description: "撰寫臺灣學生自治的程序法：學生議會議事程序（召集、讀會、表決、復議、質詢）、選舉罷免程序（公告、登記、競選、投開票、當選門檻、連署罷免、選舉爭議）、學生代表產生程序（校務會議及其他校級會議）、評議程序（聲請、受理、迴避、審理、決定、重行評議）。使用者提到議事規則、選舉罷免法、選罷法、選舉辦法、學生代表推選、校務會議代表、罷免連署、學生法院審理、評議規則、申訴或仲裁程序、流會、同額競選、表決方式時使用。"
 license: MIT
 compatibility: "純文字即可使用；檢核程式需 Python 3.9 以上"
 metadata:
@@ -26,6 +26,7 @@ metadata:
 |---|---|---|
 | 議會怎麼開會、審案、表決 | `assets/04-council-procedure-act.md` | `references/council-procedure.md` |
 | 怎麼選、怎麼罷免 | `assets/05-election-recall-act.md` | `references/election-recall.md` |
+| 校務會議及其他會議的學生代表怎麼產生 | `assets/11-student-representative-act.md` | 底稿第四條至第八條；先確認學校對名額及產生方式之規定 |
 | 爭議怎麼聲請、審理、決定 | `assets/06-adjudication-procedure-act.md` | `references/adjudication.md` |
 
 先讀對應的詳細指引，再起草。一部法規只處理一個子類型。

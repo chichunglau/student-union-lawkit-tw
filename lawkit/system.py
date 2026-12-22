@@ -10,10 +10,11 @@ import re
 SYSTEMS = {
     "presidential": ("A", "三權總統制", ""),
     "two-branch": ("B", "兩權制加臨時評議", "two-branch.md"),
-    "cabinet": ("C", "雙首長內閣制", "cabinet.md"),
+    "cabinet": ("C", "議會內閣制", "cabinet.md"),
     "hybrid": ("D", "混合制", "hybrid.md"),
     "assembly": ("E", "理監事制", "assembly.md"),
     "federal": ("F", "多校區聯邦制", "federal.md"),
+    "semi-presidential": ("G", "半總統制", "semi-presidential.md"),
 }
 UNION = "federal-union.md"  # 聯邦制之總章程，為完整法規而非替換檔
 UNION_OUT = "00-union-charter.md"
@@ -28,6 +29,12 @@ NAMES = {
     "財務法": "finance",
     "重大災害期間自治事務應變特別條例": "special",
     "活動經費補助辦法": "order",
+    "學生議會組織法": "council-organization",
+    "學生代表產生法": "representative",
+    "資訊公開及個人資料保護法": "information",
+    "職務移交通則": "handover",
+    "行政中心處務規程": "office-rules",
+    "器材借用辦法": "equipment",
 }
 
 _NUM = r"[一二三四五六七八九十百]+"

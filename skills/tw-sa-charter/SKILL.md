@@ -1,6 +1,6 @@
 ---
 name: tw-sa-charter
-description: "撰寫或全面改寫臺灣學生會組織章程（大學、專科、高中職），提供三權總統制、兩權制、內閣制、混合制、理監事制、多校區聯邦制六種體制，涵蓋會員資格、會長、學生議會、評議委員會、選舉罷免、財務、修章及過渡條款，並逐項消除出缺、代理、門檻分母、覆議逾期、同額競選造成的灰色地帶。使用者提到學生會章程、學生自治組織章程、學聯會章程、班聯會章程、修章、立憲、學生會體制或改制、學生會組織規程，或要成立學生會時使用。"
+description: "撰寫或全面改寫臺灣學生會組織章程（大學、專科、高中職），提供三權總統制、兩權制、內閣制、混合制、理監事制、多校區聯邦制、半總統制七種體制，涵蓋會員資格、會長、學生議會、評議委員會、選舉罷免、財務、修章及過渡條款，並逐項消除出缺、代理、門檻分母、覆議逾期、同額競選造成的灰色地帶。使用者提到學生會章程、學生自治組織章程、學聯會章程、班聯會章程、修章、立憲、學生會體制或改制、學生會組織規程，或要成立學生會時使用。"
 license: MIT
 compatibility: "純文字即可使用；檢核程式需 Python 3.9 以上"
 metadata:
@@ -24,7 +24,7 @@ metadata:
 
 1. 校名、學制、會員人數、各學院（科、年級）人數。
 2. 學校組織規程或設置辦法的要求：送哪個單位；核定或備查。
-3. 體制：六選一，預設三權總統制。使用者未指定者，依 `references/governance-models.md` 第二節之情形建議一種，並說明利弊及所需人數，由使用者決定。
+3. 體制：七選一，預設三權總統制。使用者未指定者，依 `references/governance-models.md` 第二節之情形建議一種，並說明利弊及所需人數，由使用者決定。
 4. 會費：是否收取、義務繳納或自由繳納。
 5. 現行章程全文；沒有就說明是首次制定。
 
@@ -36,12 +36,13 @@ metadata:
 |---|---|---|
 | A 三權總統制（預設） | `assets/01-charter.md` | 無 |
 | B 兩權制加臨時評議 | `assets/systems/two-branch-charter.md` | `assets/systems/two-branch.md` |
-| C 雙首長內閣制 | `assets/systems/cabinet-charter.md` | `assets/systems/cabinet.md` |
+| C 議會內閣制 | `assets/systems/cabinet-charter.md` | `assets/systems/cabinet.md` |
 | D 混合制 | `assets/systems/hybrid-charter.md` | `assets/systems/hybrid.md` |
 | E 理監事制 | `assets/systems/assembly-charter.md` | `assets/systems/assembly.md` |
 | F 多校區聯邦制 | `assets/systems/federal-union.md`（總章程）及 `assets/systems/federal-charter.md`（各分會） | `assets/systems/federal.md` |
+| G 半總統制 | `assets/systems/semi-presidential-charter.md` | `assets/systems/semi-presidential.md` |
 
-各體制之組織章程均為四十二條，條次相同，並與本工具包其他範本互相引用；增刪條文後，必須重新檢查引用。不得混用不同體制之條文；選用 B 至 F 時，應告知使用者其他法規也須依連動修正調整。
+各體制之組織章程均為四十二條，條次相同，並與本工具包其他範本互相引用；增刪條文後，必須重新檢查引用。不得混用不同體制之條文；選用 B 至 G 時，應告知使用者其他法規也須依連動修正調整。
 
 決策點及各選項的後果見 `references/charter-decisions.md`。逐項告知使用者採用哪個選項，不要默默決定。
 
@@ -80,6 +81,9 @@ metadata:
 - D：議會不處理人事同意案；會長一再提名同一人。
 - E：理事或監事未足額；監事查核過的帳目成為爭議標的。
 - F：某一校區的代表集體缺席；分會不撥付分擔款；某一校區遲不表決總章程修正案。
+- G：議會一再否決執行長人選；會長與執行長對同一事項各自下令；財務長拒絕付款而會長堅持；會長參選期間選舉委員出缺。
+
+門檻、解散、不信任、覆議、罷免及選務隸屬等爭議設計，先看 `references/contested-clauses.md` 的推演，再決定採用哪一種。
 
 ## 不要寫進章程
 
@@ -90,7 +94,8 @@ metadata:
 
 ## 必讀
 
-- `references/governance-models.md`：六種體制之組成、利弊、適用情形、實例及法規界限。
+- `references/governance-models.md`：七種體制之組成、利弊、適用情形、實例及法規界限。
+- `references/contested-clauses.md`：十八項爭議條款之推演及推演方法。
 - `references/workflow.md`：共同流程、交付內容及人工檢核表。
 - `references/clarity.md`：七問法、灰色地帶對照表、歧義壓力測試。
 - `references/wording.md`：用字用語。

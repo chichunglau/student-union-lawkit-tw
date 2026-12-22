@@ -47,4 +47,4 @@ python -m lawkit lint templates --corpus --fail-on warning
 1. 在 `lawlint.py` 的 `RULES` 登錄代碼、等級、名稱及理由。
 2. 在 `tests/test_lawkit.py` 的 `CASES` 加入會觸發及不會觸發的條文各一。
 3. 攔截規則另須附官方依據，並在 `shared/constitutional-gate.md` 補上合憲寫法；於 `LEGIT` 加入容易誤判的正當條文。
-4. 九部範本不得因此產生新的錯誤或警告；有的話，先判斷是範本的問題還是規則的誤判。
+4. 十五部範本及 `systems/` 各體制不得因此產生新的錯誤或警告；有的話，先判斷是範本的問題還是規則的誤判。

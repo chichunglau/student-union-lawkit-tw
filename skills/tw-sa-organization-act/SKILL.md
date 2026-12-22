@@ -31,7 +31,9 @@ metadata:
 ## 起草
 
 - 行政中心：以 `assets/03-organization-act.md` 為底稿。
-- 學生議會、評議委員會、選舉委員會：依 `references/organization-outlines.md` 的條次表起草。
+- 學生議會：以 `assets/10-council-organization-act.md` 為底稿。
+- 評議委員會、選舉委員會：依 `references/organization-outlines.md` 的條次表起草。
+- 各機關共通之移交規定，已由職務移交通則處理（見 `tw-sa-legislation-standards`），組織法不重複規定。
 
 ## 用語
 

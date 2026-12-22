@@ -6,7 +6,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import __version__, doclint, export, lawcompare, lawlint, prompt, scaffold, system
+from . import __version__, deadline, doclint, export, lawcompare, lawlint, prompt, scaffold, system
 
 TARGETS = {
     "claude": ".claude/skills",
@@ -44,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
         return lawcompare.main(argv[1:])
     if argv[:1] == ["doc"]:
         return doclint.main(argv[1:])
+    if argv[:1] == ["deadline"]:
+        return deadline.main(argv[1:])
     ap = argparse.ArgumentParser(prog="lawkit", description="臺灣學生自治法規撰寫工具包")
     ap.add_argument("--version", action="version", version=__version__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -51,8 +53,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("gate", help="防違憲攔截：輸出合憲性檢核報告", add_help=False)
     sub.add_parser("compare", help="產生修正條文對照表", add_help=False)
     sub.add_parser("doc", help="檢核公文及裁判書", add_help=False)
+    sub.add_parser("deadline", help="計算「自某日之翌日起若干日內」之末日", add_help=False)
     p = sub.add_parser("new", help="由範本建立法規草案、公文或裁判書")
-    p.add_argument("kind", choices=["all", *scaffold.TEMPLATES, *scaffold.DOCUMENTS], help="類型；all 為整套九部法規")
+    p.add_argument("kind", choices=["all", *scaffold.TEMPLATES, *scaffold.DOCUMENTS], help="類型；all 為整套十五部法規")
     p.add_argument("--school", required=True, help="學校全銜，例如「國立範例大學」")
     p.add_argument("--level", default="university", choices=list(scaffold.LEVELS), help="學制：大學、專科、高級中等學校")
     p.add_argument("--fee", type=int, default=300, help="每學期會費（元），預設 300")

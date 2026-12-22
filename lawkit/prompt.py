@@ -21,7 +21,9 @@ def render(skill: str, fmt: str, request: str = "", model: str = "MODEL_ID") -> 
     if fmt == "text":
         return system + (f"\n\n---\n\n使用者需求：{request}" if request else "") + "\n"
     if fmt == "ollama":
-        return f'FROM {model}\nPARAMETER temperature 0.2\nPARAMETER num_ctx 32768\nSYSTEM """\n{system}\n"""\n'
+        # 中文每字約一至一點五個詞元；另留八千供對話及產出
+        ctx = max(32768, -(-int(len(system) * 1.5 + 8000) // 8192) * 8192)
+        return f'FROM {model}\nPARAMETER temperature 0.2\nPARAMETER num_ctx {ctx}\nSYSTEM """\n{system}\n"""\n'
     body = {
         "openai": {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
         "anthropic": {"model": model, "max_tokens": 16000, "system": system, "messages": [{"role": "user", "content": user}]},

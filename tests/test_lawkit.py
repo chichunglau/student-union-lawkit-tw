@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from lawkit import cli, doclint, lawcompare, prompt, scaffold, system  # noqa: E402
+from lawkit import cli, deadline, doclint, lawcompare, prompt, scaffold, system  # noqa: E402
 from lawkit.lawlint import BLOCK, CONSTITUTION, JUSTIFIABLE, RULES, Linter, blocked, constitution_hits, cn2int, int2cn, lint_text, parse, short_name  # noqa: E402
 
 
@@ -142,7 +142,7 @@ def test_templates_clean_for_every_level(level, tmp_path):
     files = scaffold.create("all", "國立範例大學", level, 300, str(tmp_path))
     laws = [parse(f.read_text(encoding="utf-8"), str(f)) for f in files]
     corpus = {short_name(l.title): l for l in laws}
-    assert len(corpus) == 9
+    assert len(corpus) == len(scaffold.TEMPLATES) == 15
     for law in laws:
         assert "{{" not in "\n".join(law.lines)
         bad = [f for f in Linter(law, corpus).run() if f.severity != "提示"]
@@ -441,7 +441,10 @@ def test_document_rules_are_documented():
     assert all(c in gate for c in CONSTITUTION)
 
 
-LEGIT = """候選人不得於投票日從事競選活動。
+LEGIT = """管理人員不得因留言批評本會、本會人員或其政策，而隱藏留言或封鎖帳號。
+本會社群平臺帳號不得發布支持或反對特定候選人之內容。
+本會不得以會員質疑會務為由，停止其申請補助。
+候選人不得於投票日從事競選活動。
 選舉委員會應審查候選人登記表及政見稿字數。
 任一性別委員不得少於委員總數三分之一。
 身心障礙學生參加活動者，活動部應提供無障礙設施。
@@ -520,7 +523,7 @@ def test_system_set_is_clean(sysname, level, tmp_path):
     files = _make(sysname, level, tmp_path)
     folders = sorted({f.parent for f in files})
     union = [f for f in files if f.name == system.UNION_OUT]
-    assert len(files) == (28 if sysname == "federal" else 9)
+    assert len(files) == (46 if sysname == "federal" else 15)
     for folder in folders:
         laws = [parse(f.read_text(encoding="utf-8"), str(f)) for f in dict.fromkeys([*(f for f in files if f.parent == folder), *union])]
         corpus = {short_name(l.title): l for l in laws}
@@ -565,6 +568,10 @@ def test_cited_charter_clauses_keep_their_subject(sysname):
     assert "解職" in para(27, 3).text and "同意" in para(27, 3).text
     assert "罷免案" in para(32, 2).text and "罷免案" in para(32, 4).text
     assert "會計年度" in para(35, 1).text
+    assert "學生代表產生法定之" in para(2, 3).text
+    assert "移交" in para(9, 1).items[1].text
+    assert "組織法定之" in para(19, 4).text
+    assert "資訊公開及個人資料保護法定之" in para(37, 2).text
     contract = para(13, 2).items[4] if sysname == "cabinet" else para(13, 1).items[5]
     assert "契約金額超過" in contract.text
     want = "第十三條第二項第五款" if sysname == "cabinet" else "第十三條第六款"
@@ -633,3 +640,90 @@ def test_governance_guide_covers_every_system():
 ])
 def test_indirect_president(text, hit):
     assert ("L311" in codes(text)) is hit
+
+
+# ---- 爭議條款推演 ----
+CONTESTED = (ROOT / "shared/contested-clauses.md").read_text(encoding="utf-8")
+
+
+def test_contested_dates_are_computed():
+    from datetime import date
+    rows = re.findall(r"(\d+年\d+月\d+日)<!--(\d{4}-\d\d-\d\d)\+(\d+)-->", CONTESTED)
+    assert len(rows) >= 18
+    for shown, start, days in rows:
+        assert deadline.roc(deadline.within(date.fromisoformat(start), int(days))[1], False) == shown, (shown, start, days)
+
+
+def test_contested_citations_exist():
+    """推演所引範本條次，須存在於所標示之體制。"""
+    names = {"半總統制": "semi-presidential", "議會內閣制": "cabinet", "混合制": "hybrid"}
+    lines = re.findall(r"^\*\*範本\*\*　(.+)$", CONTESTED, re.M)
+    assert len(lines) == len(re.findall(r"^### \d+　", CONTESTED, re.M)) == 18
+    seen = 0
+    for line in lines:
+        for part in line.split("；"):
+            m = re.match(r"（(.+?)）", part)
+            sysname = names[m.group(1)] if m else "presidential"
+            laws = {short_name(x.title): x for x in (parse(scaffold.system_text(k, sysname)) for k in scaffold.TEMPLATES)}
+            law = None
+            for name, art, par, item in re.findall(r"([\u4e00-\u9fff]*?(?:章程|法|通則|規程|辦法))?第([一二三四五六七八九十]+)條(?:第([一二三四五六七八九十]+)項)?(?:第([一二三四五六七八九十]+)款)?", part):
+                law = laws[name] if name else law
+                a = next((x for x in law.articles if x.num == cn2int(art)), None)
+                assert a, (line, name, art)
+                if par:
+                    assert len(a.paras) >= cn2int(par), (line, art, par)
+                if item:
+                    assert any(len(p.items) >= cn2int(item) for p in a.paras), (line, art, item)
+                seen += 1
+    assert seen >= 30
+
+
+@pytest.mark.parametrize("args,want", [
+    (["2027-08-01", "14"], "116年8月16日（星期一）"),        # 末日為星期日，順延
+    (["116-08-01", "45"], "116年9月15日（星期三）"),
+    (["116-08-01", "45", "--holiday", "116-09-15"], "116年9月16日（星期四）"),
+    (["116-05-18", "40", "--before"], "116年4月8日（星期四）"),
+])
+def test_deadline(args, want, capsys):
+    assert cli.main(["deadline", *args]) == 0
+    assert want in capsys.readouterr().out
+
+
+def test_deadline_rejects_bad_input():
+    for bad in (["2027-13-01", "3"], ["2027-08-01", "0"]):
+        with pytest.raises(SystemExit):
+            cli.main(["deadline", *bad])
+
+
+def test_override_council_can_meet_before_deadline():
+    """議長拒不召集時，另行召集之期限加開會通知期限，須早於覆議期限。"""
+    for s in system.SYSTEMS:
+        a = next(x for x in parse(scaffold.system_text("charter", s)).articles if x.num == 25)
+        assert "二十一日內議決" in a.body() and "十四日內未召開會議者" in a.body(), s
+    assert 14 + 3 < 21
+
+
+def test_every_delegated_law_has_a_template():
+    """章程及法律授權訂定之法規，均應有對應範本。"""
+    texts = {k: parse(scaffold.system_text(k, "presidential")) for k in scaffold.TEMPLATES}
+    titles = {short_name(x.title) for x in texts.values()}
+    for law in texts.values():
+        for a in law.articles:
+            for name in re.findall(r"以([\u4e00-\u9fff]{2,16}(?:法|規程|通則))定之", a.body()):
+                assert name in titles or name in ("自治法律", "處務規程"), (a.label, name)
+
+
+def test_term_end_is_not_a_sanction():
+    """「至解職之日止」是時點，不是處置；同條另有處置者仍須檢出。"""
+    assert "C516" not in codes("人員之任職期間，自任命之日起，至執行長解職之日止。")
+    assert "C516" in codes("人員之任職期間至執行長解職之日止；逾期未移交者，停止其申請補助之資格三十日。")
+
+
+def test_handover_witness_is_in_office_at_turnover():
+    """會長與議員同於七月三十一日任滿；監交人須為任期錯開之選舉委員會主任委員。"""
+    for s in system.SYSTEMS:
+        a = next(x for x in parse(scaffold.system_text("handover", s)).articles if x.num == 3)
+        first = a.paras[0].items[0].text
+        assert "會長" in first and first.endswith("選舉委員會主任委員。"), (s, first)
+        election = next(x for x in parse(scaffold.system_text("charter", s)).articles if x.num == 31)
+        assert "一月一日起至十二月三十一日止" in election.body()

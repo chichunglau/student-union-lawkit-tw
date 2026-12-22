@@ -5,10 +5,11 @@
 | 體制 | 整套範本（直接取用） | 替換條文（比較差異或改制時使用） |
 |---|---|---|
 | B 兩權制加臨時評議 | [two-branch/](two-branch) | [two-branch.md](two-branch.md) |
-| C 雙首長內閣制 | [cabinet/](cabinet) | [cabinet.md](cabinet.md) |
+| C 議會內閣制 | [cabinet/](cabinet) | [cabinet.md](cabinet.md) |
 | D 混合制 | [hybrid/](hybrid) | [hybrid.md](hybrid.md) |
 | E 理監事制 | [assembly/](assembly) | [assembly.md](assembly.md) |
-| F 多校區聯邦制 | [federal/](federal)：總章程一部，每一校區分會各九部 | [federal.md](federal.md)、[federal-union.md](federal-union.md) |
+| F 多校區聯邦制 | [federal/](federal)：總章程一部，每一校區分會各十五部 | [federal.md](federal.md)、[federal-union.md](federal-union.md) |
+| G 半總統制 | [semi-presidential/](semi-presidential) | [semi-presidential.md](semi-presidential.md) |
 
 各資料夾由程式依 `templates/` 及替換條文產生，請勿直接編輯。`{{ }}` 為待填欄位，也可以由程式填妥：
 
