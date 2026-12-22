@@ -27,3 +27,4 @@ jobs:
       - run: python -m pytest -q
       - run: python tools/build.py --check
       - run: python -m lawkit lint templates --corpus --fail-on warning
+      - run: python -m lawkit gate templates

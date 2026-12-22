@@ -16,10 +16,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 try:
-    from .lawlint import Article, Law, int2cn, parse
+    from .lawlint import Article, Law, blocked, int2cn, parse, short_name
 except ImportError:  # 於技能資料夾內單獨執行
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from lawlint import Article, Law, int2cn, parse
+    from lawlint import Article, Law, blocked, int2cn, parse, short_name
 
 NOTE = "【請補充修正理由】"
 
@@ -203,11 +203,28 @@ def to_docx(title: str, rows: list[Row], path: Path) -> None:
     d.save(str(path))
 
 
+def load_charter(path: str | None) -> dict[str, Law]:
+    if not path:
+        return {}
+    law = parse(Path(path).read_text(encoding="utf-8-sig"), path, "charter")
+    return {short_name(law.title): law}
+
+
+def refusal(stops: list) -> str:
+    out = [f"⛔ 已攔截，未輸出檔案：{len(stops)} 項違憲疑義、牴觸章程或逾越自治權限。"]
+    for f in stops:
+        out += [f"  {f.code} {f.article}（第 {f.line} 行）：{f.message}", f"      原文：{f.excerpt}", f"      {f.suggestion}"]
+    out.append("改寫後重新執行；僅供內部討論者，加上 --draft，標題會註明未通過合憲性檢核。")
+    return "\n".join(out)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="lawcompare", description="產生修正條文對照表")
     ap.add_argument("old", help="現行條文檔案")
     ap.add_argument("new", help="修正後條文檔案")
     ap.add_argument("-o", "--output", help="輸出檔（.md、.html、.docx）；未指定時輸出 Markdown 至螢幕")
+    ap.add_argument("--charter", help="組織章程檔案；提供後一併檢查有無牴觸章程")
+    ap.add_argument("--draft", action="store_true", help="有攔截事項仍輸出，但標題加註未通過合憲性檢核")
     ns = ap.parse_args(argv)
     old, new = (parse(Path(p).read_text(encoding="utf-8-sig"), p) for p in (ns.old, ns.new))
     rows = compare(old, new)
@@ -215,6 +232,12 @@ def main(argv: list[str] | None = None) -> int:
         print("兩份條文內容相同，無須製作對照表。")
         return 0
     title = heading(old, new, rows)
+    stops = blocked(new, load_charter(ns.charter))
+    if stops and not ns.draft:
+        print(refusal(stops), file=sys.stderr)
+        return 2
+    if stops:
+        title = f"【討論稿：未通過合憲性檢核】{title}"
     if not ns.output:
         print(to_md(title, rows))
         return 0

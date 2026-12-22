@@ -43,6 +43,20 @@ TEMPLATES = {
     "order": "09-regulation-order.md",
 }
 
+DOCUMENTS = {
+    "letter": "letter-to-school.md",
+    "letter-decision": "letter-decision.md",
+    "notice": "notice.md",
+    "meeting": "meeting.md",
+    "memo": "memo.md",
+    "decree": "decree.md",
+    "minutes": "minutes.md",
+    "judgment": "judgment-annul.md",
+    "judgment-conflict": "judgment-conflict.md",
+    "ruling-dismiss": "ruling-dismiss.md",
+    "ruling-provisional": "ruling-provisional.md",
+}
+
 
 def data_dir(name: str) -> Path:
     here = Path(__file__).resolve().parent
@@ -67,9 +81,10 @@ def create(kind: str, school: str, level: str, fee: int, outdir: str) -> list[Pa
     out.mkdir(parents=True, exist_ok=True)
     made = []
     for k in kinds:
-        text = (data_dir("templates") / TEMPLATES[k]).read_text(encoding="utf-8")
+        folder, name = ("documents", DOCUMENTS[k]) if k in DOCUMENTS else ("templates", TEMPLATES[k])
+        text = (data_dir(folder) / name).read_text(encoding="utf-8")
         text = re.sub(r"\{\{(.+?)\}\}", lambda m: v[m.group(1)], text)
-        f = out / TEMPLATES[k]
+        f = out / name
         if f.exists():
             raise SystemExit(f"{f} 已存在；為免覆蓋既有條文，請改用其他資料夾。")
         f.write_text(text, encoding="utf-8")

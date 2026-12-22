@@ -1,7 +1,7 @@
 {
   "name": "student-union-lawkit-tw",
   "version": "0.1.0",
-  "description": "臺灣學生自治法規撰寫技能：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案及審查",
+  "description": "臺灣學生自治法規撰寫技能：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案、審查、公文及裁判書",
   "author": { "name": "student-union-lawkit-tw contributors" },
   "license": "MIT",
   "keywords": ["臺灣", "學生自治", "學生會", "法規", "章程"]

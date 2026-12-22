@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "student-union-lawkit-tw"
 version = "0.1.0"
-description = "臺灣學生自治法規撰寫工具包：AI 技能、範本及明確性檢核程式"
+description = "臺灣學生自治法規撰寫工具包：AI 技能、範本、明確性檢核及防違憲攔截"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
@@ -24,15 +24,17 @@ dev = ["pytest>=8", "python-docx>=1.1"]
 lawkit = "lawkit.cli:main"
 
 [tool.setuptools]
-packages = ["lawkit", "lawkit.templates", "lawkit.prompts"]
+packages = ["lawkit", "lawkit.templates", "lawkit.documents", "lawkit.prompts"]
 
 [tool.setuptools.package-dir]
 "lawkit" = "lawkit"
 "lawkit.templates" = "templates"
+"lawkit.documents" = "documents"
 "lawkit.prompts" = "prompts"
 
 [tool.setuptools.package-data]
 "lawkit.templates" = ["*.md"]
+"lawkit.documents" = ["*.md"]
 "lawkit.prompts" = ["*.md"]
 
 [tool.pytest.ini_options]

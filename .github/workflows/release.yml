@@ -1,27 +1,38 @@
-name: Release
+# 本專案只維護 v0.1.0。於 Actions 頁面手動執行，即以目前的 main 更新該版之說明、壓縮檔及標籤。
+name: 更新 0.1.0 發布內容
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: write
+concurrency: release
+env:
+  TAG: v0.1.0
+  GH_TOKEN: ${{ github.token }}
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q
       - run: python tools/build.py --check
       - run: python tools/build.py --zip
-      - run: python tools/release_notes.py "$GITHUB_REF_NAME" > notes.md
-      # 由網頁建立發布者，發布已存在，只補上說明及壓縮檔；由推送標籤觸發者，建立新發布
-      - run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
-            gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
+      - run: git archive --format=zip --prefix=student-union-lawkit-tw/ -o dist/student-union-lawkit-tw.zip HEAD
+      - run: python tools/release_notes.py "$TAG" > notes.md
+      - name: 更新說明及壓縮檔
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file notes.md
+            gh release upload "$TAG" dist/*.zip --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$GITHUB_REF_NAME" --notes-file notes.md
+            gh release create "$TAG" dist/*.zip --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
           fi
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: 將標籤移至目前的 main
+        run: |
+          if ! gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null; then
+            echo "::warning::標籤未能移動；GitHub 自動產生的 Source code 仍為舊內容，請下載 student-union-lawkit-tw.zip。"
+          fi

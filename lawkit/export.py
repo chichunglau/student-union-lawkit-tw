@@ -5,7 +5,9 @@ import html
 import re
 from pathlib import Path
 
-from .lawlint import Law, int2cn, parse
+from . import doclint
+from .lawcompare import load_charter, refusal
+from .lawlint import Law, blocked, int2cn, parse
 
 SP = "　"
 
@@ -108,8 +110,17 @@ def to_docx(law: Law, path: Path) -> None:
     d.save(str(path))
 
 
-def export(src: str, out: str) -> str:
-    law = parse(Path(src).read_text(encoding="utf-8-sig"), src)
+def export(src: str, out: str, charter: str | None = None, draft: bool = False) -> tuple[int, str]:
+    """輸出公布版面；有攔截事項時拒絕，回傳 (結束碼, 訊息)。"""
+    text = Path(src).read_text(encoding="utf-8-sig")
+    if doclint.doc_type(text):
+        return doclint.export(src, out, draft)
+    law = parse(text, src)
+    stops = blocked(law, load_charter(charter))
+    if stops and not draft:
+        return 2, refusal(stops)
+    if stops:
+        law.title = f"【討論稿：未通過合憲性檢核】{law.title}"
     o = Path(out)
     if o.suffix == ".docx":
         to_docx(law, o)
@@ -117,4 +128,4 @@ def export(src: str, out: str) -> str:
         o.write_text(to_html(law), encoding="utf-8")
     else:
         o.write_text(to_txt(law), encoding="utf-8")
-    return f"已輸出 {o}（{len(law.articles)} 條）"
+    return 0, f"已輸出 {o}（{len(law.articles)} 條）" + ("；標題已註明未通過合憲性檢核" if stops else "")

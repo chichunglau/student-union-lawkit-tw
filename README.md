@@ -6,9 +6,11 @@
 
 「過半數同意」是議員總額的一半，還是出席議員的一半？會長收到法案後不公布也不退回，接下來怎麼辦？學生自治的爭議，多半不是有人違法，而是條文沒寫清楚。本專案提供：
 
-- **十個 AI 撰寫技能**：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案、審查及整體規劃。
+- **十二個 AI 撰寫技能**：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案、審查、整體規劃，以及公文、裁判書。
 - **九部互相引用的範本法規**：共二百五十條，可直接改成貴校版本。
-- **檢核程式**：五十二項規則，找出灰色地帶、引用錯誤、用字錯誤及逾越自治權限的條文。不需連網，不需安裝其他套件。
+- **十一份公文及裁判書範本**：函、公告、開會通知單、簽、令、會議紀錄、評議決定書、裁定書。
+- **檢核程式**：找出灰色地帶、引用錯誤、用字錯誤及結構缺漏。不需連網，不需安裝其他套件。
+- **防違憲攔截**：有違憲疑義、牴觸章程或逾越自治權限的條文，程式拒絕輸出定稿，並提出合憲寫法。
 - **修正條文對照表產生器**：自動比對新舊條文，輸出 Word。
 
 ## 三種用法
@@ -32,7 +34,9 @@
 | 特別法、特別條例 | [special-act.md](prompts/special-act.md) |
 | 辦法、細則、規則 | [subordinate-regulation.md](prompts/subordinate-regulation.md) |
 | 修法及條文對照表 | [amendment.md](prompts/amendment.md) |
-| 找現有條文的漏洞 | [law-review.md](prompts/law-review.md) |
+| 找現有條文的漏洞或違憲疑義 | [law-review.md](prompts/law-review.md) |
+| 函、公告、開會通知、簽、令、會議紀錄 | [official-document.md](prompts/official-document.md) |
+| 評議決定書、學生法院裁判書 | [judgment.md](prompts/judgment.md) |
 
 ### 二、使用支援技能的 AI 工具
 
@@ -61,11 +65,19 @@ python -m lawkit new all --school 國立範例大學 --level university --fee 30
 # 檢核，並檢查各法規互相引用是否正確
 python -m lawkit lint 法規 --corpus
 
+# 防違憲攔截報告；有攔截事項時結束碼為 2
+python -m lawkit gate 法規
+
 # 產生修正條文對照表（Word 需先 pip install python-docx）
 python -m lawkit compare 現行.md 修正.md -o 對照表.docx
 
-# 輸出公布版面
-python -m lawkit export 法規/01-charter.md -o 章程.docx
+# 輸出公布版面；有攔截事項時拒絕輸出
+python -m lawkit export 法規/07-finance-act.md --charter 法規/01-charter.md -o 財務法.docx
+
+# 建立、檢核及輸出公文或裁判書
+python -m lawkit new letter --school 國立範例大學
+python -m lawkit doc 文書/letter-to-school.md --laws 法規
+python -m lawkit export 文書/letter-to-school.md -o 函.docx
 
 # 產生 API 請求內容（openai 格式亦適用多數相容服務）
 python -m lawkit prompt charter --format openai --model 模型代號 --request "起草章程"
@@ -81,6 +93,24 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 > 下一順序無人申請者，借用人得於歸還日前一日以書面申請延長一次，延長期間為七日以內。
 
 完整範例見 [examples](examples/README.md)。
+
+## 防違憲攔截
+
+條文分兩道關卡檢查：國家憲法所保障的基本權利，以及貴會組織章程。
+
+| 攔截的寫法 | 為什麼 | 可以改成 |
+|---|---|---|
+| 海報內容應先經核准 | 言論事前審查 | 只規定張貼時間、地點及方式 |
+| 違規者應公開道歉 | 強制表態 | 公告評議決定書主文 |
+| 公告未繳會費名單 | 資訊隱私 | 個別通知本人 |
+| 本決定為最終決定，不得異議 | 剝奪救濟 | 定救濟期限，並載明不影響其他救濟 |
+| 違反者永久不得申請 | 違反比例原則 | 定明期間及恢復條件 |
+| 一人違規，全社停權 | 連坐 | 限於行為人 |
+| 會長任期二年（章程定一年） | 牴觸章程 | 引用章程，或先修正章程 |
+
+`export` 及 `compare` 遇到攔截事項會拒絕輸出。僅供內部討論時，可加 `--draft`，標題會註明「未通過合憲性檢核」。一般的豁免註記對攔截事項無效；少數事項得以書面釋明目的、必要性、替代手段及救濟，降為警告。
+
+**這項機制只能提示疑義，不能認定違憲或合憲。** 國家法令是否違憲由憲法法庭判斷；法規有無牴觸章程由貴會評議機關決定。程式比對的是文字樣式，換一種說法就可能漏抓，仍須人工審查。完整清單、憲法依據及五步審查見 [防違憲關卡](shared/constitutional-gate.md)，實際報告見 [範例](examples/gate-before.md)。
 
 ## 範本法規
 
@@ -104,10 +134,12 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 |---|---|
 | A 明確性 | 不確定用語、門檻分母、期限起算點、「等」字、概括條款、缺少主體、任期起迄 |
 | R 引用 | 引用的條、項、款是否存在，包含跨法規引用 |
+| C 合憲性 | 平等、言論、集會結社、隱私、人身、財產、救濟、選舉、比例原則、正當程序、權力分立、牴觸章程 |
 | L 合法性 | 罰鍰、會費與註冊連結、學籍成績、自行調查性別事件、空白授權 |
 | W 用字 | 法律統一用字表及用語表、口語、中國大陸用語、阿拉伯數字 |
 | F 體例 | 條次、款次、標點、分款 |
 | S 結構 | 該類型法規通常應有而缺少的事項 |
+| D、J 文書 | 公文及裁判書之必要欄位、主旨、稱謂、救濟教示、主文與理由、冒用機關名義 |
 
 全部規則見 [docs/rules.md](docs/rules.md)。確需保留彈性的用語，可加註理由後豁免：
 
@@ -125,7 +157,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: chichunglau/student-union-lawkit-tw@v0.1.0
+      - uses: chichunglau/student-union-lawkit-tw@main
         with:
           path: 法規
 ```
@@ -133,6 +165,7 @@ jobs:
 ## 使用前須知
 
 - 本專案不是法律意見。程式只能找出文字層面的問題，無法判斷政策是否妥當。
+- 公文及裁判書技能只協助撰寫學生自治組織自己的文書，不得用於冒用學校、政府機關或國家法院名義。評議結果應由評議委員決定，不由 AI 決定。
 - 各校組織規程對學生會的規定不同。提案前，務必確認貴校採核定或備查，以及應送哪個單位。
 - 國家法令引用查核至中華民國一百十五年十二月二十二日，來源見 [法源與自治界限](shared/legal-boundaries.md)。
 - 技能格式依各平台公開文件製作；不同模型的起草品質會有差異。請以檢核程式及人工審查把關。

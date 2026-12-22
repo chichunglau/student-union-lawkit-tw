@@ -18,6 +18,7 @@ metadata:
 2. 不使用「相關」「適當」「必要時」「儘速」「等」「未盡事宜」；確有需要者，附判斷基準、認定機關及救濟。
 3. 不虛構學校規定、法條、解釋、判決、文號或會議日期；不知道就列入待確認事項。
 4. 條文使用臺灣正體字及臺灣法規用語。
+5. 交付前通過 `references/constitutional-gate.md` 防違憲關卡；有攔截事項時不交付定稿，改提合憲寫法。
 
 ## 先確認
 
@@ -75,3 +76,4 @@ metadata:
 - `references/wording.md`：用字用語。
 - `references/format.md`：條文體例。
 - `references/legal-boundaries.md`：法源及自治界限。
+- `references/constitutional-gate.md`：防違憲關卡、五步審查及攔截事項。

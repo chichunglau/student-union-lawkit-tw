@@ -18,6 +18,7 @@ metadata:
 2. 不使用「相關」「適當」「必要時」「儘速」「等」「未盡事宜」；確有需要者，附判斷基準、認定機關及救濟。
 3. 不虛構學校規定、法條、解釋、判決、文號或會議日期；不知道就列入待確認事項。
 4. 條文使用臺灣正體字及臺灣法規用語。
+5. 交付前通過 `references/constitutional-gate.md` 防違憲關卡；有攔截事項時不交付定稿，改提合憲寫法。
 
 ## 先確認
 
@@ -60,7 +61,9 @@ metadata:
 | 對既有法律所定事項，就特定人、事、時、地另作不同規定 | 特別法 | `tw-sa-special-act` |
 | 執行法律的細節 | 自治命令 | `tw-sa-subordinate-regulation` |
 | 既有法規要改 | 修正案 | `tw-sa-amendment` |
-| 既有法規想檢查 | 審查 | `tw-sa-law-review` |
+| 既有法規想檢查，或擔心違憲、牴觸章程 | 審查 | `tw-sa-law-review` |
+| 不是法規，而是函、公告、通知、簽、令或會議紀錄 | 公文 | `tw-sa-official-document` |
+| 對具體爭議作成決定 | 裁判書 | `tw-sa-judgment` |
 
 「特別法」是相對概念。先指出它要排除哪一部普通法的哪一條；指不出來，就是一般法律。
 
@@ -94,3 +97,4 @@ metadata:
 - `references/wording.md`：用字用語。
 - `references/format.md`：條文體例。
 - `references/legal-boundaries.md`：法源及自治界限。
+- `references/constitutional-gate.md`：防違憲關卡、五步審查及攔截事項。

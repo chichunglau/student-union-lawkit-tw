@@ -14,9 +14,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from lawkit import doclint  # noqa: E402
 from lawkit.lawlint import rules_md  # noqa: E402
 
-SHARED = ["workflow.md", "clarity.md", "wording.md", "format.md", "legal-boundaries.md"]
+SHARED = ["workflow.md", "clarity.md", "constitutional-gate.md", "wording.md", "format.md", "legal-boundaries.md"]
+# 公文及裁判書不使用條文體例，只附需要的準則
+SHARED_FOR = {k: ["constitutional-gate.md", "wording.md", "legal-boundaries.md"] for k in ("tw-sa-official-document", "tw-sa-judgment")}
 ASSETS = {
     "tw-sa-charter": ["01-charter.md"],
     "tw-sa-legislation-standards": ["02-legislation-standards.md"],
@@ -25,8 +28,15 @@ ASSETS = {
     "tw-sa-finance-act": ["07-finance-act.md"],
     "tw-sa-special-act": ["08-special-act.md"],
     "tw-sa-subordinate-regulation": ["09-regulation-order.md"],
+    "tw-sa-official-document": ["letter-to-school.md", "letter-decision.md", "notice.md", "meeting.md", "memo.md", "decree.md", "minutes.md"],
+    "tw-sa-judgment": ["judgment-annul.md", "judgment-conflict.md", "ruling-dismiss.md", "ruling-provisional.md"],
 }
-SCRIPTS = {"tw-sa-law-planner": [], "tw-sa-amendment": ["lawlint.py", "lawcompare.py"]}
+SCRIPTS = {"tw-sa-law-planner": [], "tw-sa-amendment": ["lawlint.py", "lawcompare.py"],
+           "tw-sa-official-document": ["lawlint.py", "doclint.py"], "tw-sa-judgment": ["lawlint.py", "doclint.py"]}
+
+
+def asset(name: str) -> Path:
+    return next(p for p in (ROOT / "templates" / name, ROOT / "documents" / name) if p.exists())
 
 
 def read(p: Path) -> str:
@@ -49,30 +59,31 @@ def skills() -> list[Path]:
 def bundle(d: Path) -> str:
     """單檔提示詞：技能 + 共用準則 + 專屬指引 + 底稿。"""
     parts = [f"<!-- 由 tools/build.py 產生，請勿直接編輯。來源：skills/{d.name} -->",
-             "你是臺灣學生自治法規的起草助理。下列為工作指示、準則及底稿。文中提到 `references/` 或 `assets/` 的檔案，內容均已附於本文後段。",
+             "你是臺灣學生自治法規及文書的起草助理。下列為工作指示、準則及底稿。文中提到 `references/` 或 `assets/` 的檔案，內容均已附於本文後段。",
              "無法執行程式時，改用「人工檢核表」，並告知使用者未經程式檢核。", body(read(d / "SKILL.md"))]
-    for s in SHARED:
+    for s in SHARED_FOR.get(d.name, SHARED):
         parts.append(f"## 附：references/{s}\n\n" + shift(read(ROOT / "shared" / s)))
     for f in sorted((d / "references").glob("*.md")):
         if f.name not in SHARED:
             parts.append(f"## 附：references/{f.name}\n\n" + shift(read(f)))
     for t in ASSETS.get(d.name, []):
-        parts.append(f"## 附：assets/{t}\n\n````markdown\n" + read(ROOT / "templates" / t).strip() + "\n````")
+        parts.append(f"## 附：assets/{t}\n\n````markdown\n" + read(asset(t)).strip() + "\n````")
     return "\n\n".join(parts) + "\n"
 
 
 def outputs() -> dict[Path, str]:
     out: dict[Path, str] = {}
     for d in skills():
-        for s in SHARED:
+        for s in SHARED_FOR.get(d.name, SHARED):
             out[d / "references" / s] = read(ROOT / "shared" / s)
         for t in ASSETS.get(d.name, []):
-            out[d / "assets" / t] = read(ROOT / "templates" / t)
+            out[d / "assets" / t] = read(asset(t))
         for f in SCRIPTS.get(d.name, ["lawlint.py"]):
             out[d / "scripts" / f] = read(ROOT / "lawkit" / f)
         out[ROOT / "prompts" / f"{d.name.removeprefix('tw-sa-')}.md"] = bundle(d)
     out[ROOT / "docs" / "rules.md"] = ("# 檢核規則總表\n\n由 `python -m lawkit lint --rules` 產生。「錯誤」表示條文無法運作或超出自治權限；"
-                                       "「警告」表示容易發生爭議；「提示」供參考。\n\n" + rules_md())
+                                       "「警告」表示容易發生爭議；「提示」供參考。"
+                                       "「攔截」表示有違憲疑義、牴觸章程或逾越自治權限，改寫前不得輸出定稿。\n\n" + rules_md() + "\n" + doclint.rules_md())
     return out
 
 

@@ -64,4 +64,4 @@
 
 ## 六、檢核程式的讀取格式
 
-`lawlint.py` 讀取 `.md` 或 `.txt`，條次可寫成 `### 第一條（要旨）`、`第一條　內容`、`第 1 條` 或 `第 1-1 條`。檔案開頭可加 `<!-- lawlint: type=charter -->` 指定類型；可用值為 charter、standards、organization、procedure、finance、special、order、act。
+`lawlint.py` 讀取 `.md` 或 `.txt`，條次可寫成 `### 第一條（要旨）`、`第一條　內容`、`第 1 條` 或 `第 1-1 條`。檔案開頭可加 `<!-- lawlint: type=charter -->` 指定類型；公文及裁判書改用 `doclint.py` 檢查。可用值為 charter、standards、organization、procedure、finance、special、order、act。

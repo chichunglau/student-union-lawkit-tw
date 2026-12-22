@@ -6,6 +6,9 @@
     python lawlint.py 章程.md
     python lawlint.py 法規資料夾/ --corpus --level info
     python lawlint.py 草案.md --format json
+    python lawlint.py 法規資料夾/ --corpus --gate      # 防違憲攔截報告
+
+結束碼：0 通過；1 有錯誤；2 有攔截事項（違憲疑義、牴觸章程或逾越自治權限），不得輸出定稿。
 
 檢核結果是「提醒起草人回頭看」，不是法律意見，也不能取代人工審查。
 """
@@ -145,6 +148,7 @@ class Law:
     lines: list[str] = field(default_factory=list)
     allow: list[tuple[int, int, str, str]] = field(default_factory=list)  # 起行, 迄行, 代碼, 理由
     bad_allow: list[int] = field(default_factory=list)
+    justify: dict[tuple[int, str], str] = field(default_factory=dict)  # (行, 代碼): 釋明
 
 
 KINDS = {
@@ -160,6 +164,7 @@ _KUAN = re.compile(r"^\s*([一二三四五六七八九十]+)、\s*(.*)$")
 _MU = re.compile(r"^\s*[（(]([一二三四五六七八九十]+)[）)]\s*(.*)$")
 _XI = re.compile(r"^\s*([0-9０-９]+)[、.．]\s*(.*)$")
 _ALLOW = re.compile(r"<!--\s*lawlint:\s*(allow|allow-article|allow-file)\s+([A-Z0-9, ]+?)(?:\s*(?:--|：|:|理由[:：])\s*(.*?))?\s*-->")
+_JUSTIFY = re.compile(r"<!--\s*lawlint:\s*justify\s+([A-Z]\d{3})\s*(.*?)\s*-->")
 _KIND = re.compile(r"<!--\s*lawlint:\s*type\s*=\s*(\w+)\s*-->")
 
 
@@ -193,7 +198,7 @@ def parse(text: str, path: str = "", kind: str = "") -> Law:
     art: Article | None = None
     chapter = ""
     pending: list[tuple[str, str]] = []
-    art_allow: list[tuple[str, str]] = []
+    pending_j: list[tuple[str, str]] = []
     in_comment = False
     art_starts: list[tuple[int, list[tuple[str, str]]]] = []
 
@@ -223,6 +228,8 @@ def parse(text: str, path: str = "", kind: str = "") -> Law:
                         art_starts[-1][1].append((c, why))
                 else:
                     pending.append((c, why))
+        for jm in _JUSTIFY.finditer(line):
+            pending_j.append((jm.group(1), jm.group(2)))
         # 去除註解（含跨行）
         if in_comment:
             if "-->" not in line:
@@ -238,7 +245,9 @@ def parse(text: str, path: str = "", kind: str = "") -> Law:
             continue
         for c, why in pending:
             law.allow.append((n, n, c, why))
-        pending = []
+        for c, why in pending_j:
+            law.justify[(n, c)] = why
+        pending, pending_j = [], []
 
         cm = _CHAP.match(line)
         if cm:
@@ -310,9 +319,9 @@ def segments(law: Law):
 # ---------------------------------------------------------------------------
 # 規則資料
 # ---------------------------------------------------------------------------
-ERROR, WARN, INFO = "錯誤", "警告", "提示"
-LEVELS = {"error": 0, "warning": 1, "info": 2}
-SEV_ORDER = {ERROR: 0, WARN: 1, INFO: 2}
+BLOCK, ERROR, WARN, INFO = "攔截", "錯誤", "警告", "提示"
+LEVELS = {"block": 0, "error": 1, "warning": 2, "info": 3}
+SEV_ORDER = {BLOCK: 0, ERROR: 1, WARN: 2, INFO: 3}
 
 RULES: dict[str, tuple[str, str, str]] = {
     # 代碼: (預設等級, 名稱, 為什麼要管)
@@ -354,21 +363,119 @@ RULES: dict[str, tuple[str, str, str]] = {
     "W203": (WARN, "非臺灣法規慣用語", "以臺灣法規及校園用語改寫。"),
     "W204": (WARN, "口語用詞", "法規語氣應使用「應」「得」「不得」。"),
     "W206": (WARN, "條文內使用阿拉伯數字", "條文數字以國字小寫書寫。"),
-    "L301": (ERROR, "罰金、罰鍰等國家處罰", "處罰人民須有法律依據，學生自治法規無此權限。"),
-    "L302": (ERROR, "會費與註冊連結", "大學法施行細則第二十六條第二項：不得列為完成註冊程序之必要條件。"),
-    "L303": (ERROR, "學籍、成績或學校獎懲", "屬學校權限，學生自治組織不得自行為之。"),
+    "L301": (BLOCK, "罰金、罰鍰等國家處罰", "處罰人民須有法律依據，學生自治法規無此權限。"),
+    "L302": (BLOCK, "會費與註冊連結", "大學法施行細則第二十六條第二項：不得列為完成註冊程序之必要條件。"),
+    "L303": (BLOCK, "學籍、成績或學校獎懲", "屬學校權限，學生自治組織不得自行為之。"),
     "L304": (WARN, "以未繳會費限制選舉權", "當然會員制下限制基本參與權爭議甚大；高級中等學校依主管機關問答不得為之。"),
-    "L305": (ERROR, "自行調查校園性別事件", "性別平等教育法第二十二條：應交由性別平等教育委員會調查處理，任何人不得另設調查機制。"),
+    "L305": (BLOCK, "自行調查校園性別事件", "性別平等教育法第二十二條：應交由性別平等教育委員會調查處理，任何人不得另設調查機制。"),
     "L306": (WARN, "自稱法人", "大學法未明定學生會為法人，法院見解尚未確定，宣示性規定易滋爭議。"),
     "L307": (WARN, "溯及既往", "影響既得權益，應刪除或改訂過渡規定。"),
     "L308": (WARN, "自治命令未寫授權依據", "命令涉及會員權利義務者，應有自治法律具體明確之授權。"),
     "L309": (INFO, "對非會員課予義務", "學生會法規不能拘束學校及教職員；引用國家法令既有義務時應寫明法源。"),
     "L310": (WARN, "空白授權", "「另定之」應寫明由誰、以何種法規、就哪些事項定之。"),
+    "C501": (BLOCK, "依身分為差別待遇", "憲法第七條平等權。"),
+    "C502": (BLOCK, "言論事前審查", "憲法第十一條；釋字第七四四號：事前審查為言論自由之重大干預，原則上違憲。"),
+    "C503": (BLOCK, "禁止特定內容之言論", "憲法第十一條言論自由。"),
+    "C504": (BLOCK, "禁止或許可集會結社", "憲法第十四條；釋字第四四五號：不得因目的或內容而事前限制集會。"),
+    "C505": (BLOCK, "強制道歉或表態", "憲法第十一條及思想自由；憲法法庭一百十一年憲判字第二號：命自然人道歉違憲。"),
+    "C506": (BLOCK, "強制參加宗教活動", "憲法第十三條信仰宗教之自由。"),
+    "C507": (BLOCK, "強制交出私人通訊或密碼", "憲法第十二條秘密通訊自由、第二十二條隱私權。"),
+    "C508": (BLOCK, "公開個人資料或欠費名單", "憲法第二十二條；釋字第六○三號：資訊隱私權。"),
+    "C509": (BLOCK, "拘束人身或搜索", "憲法第八條人身自由。"),
+    "C510": (BLOCK, "沒收或扣留個人財物", "憲法第十五條財產權。"),
+    "C511": (BLOCK, "剝奪或限制救濟", "憲法第十六條；釋字第七八四號：各級學校學生權利受侵害，得依法提起行政爭訟。"),
+    "C512": (BLOCK, "剝奪選舉權或被選舉權", "憲法第十七條參政權之意旨；當然會員資格來自法律。"),
+    "C513": (BLOCK, "違反選舉平等或秘密", "憲法第一百二十九條所揭普通、平等、直接及無記名原則；該條直接規範憲法所定選舉，本工具比照採為標準。"),
+    "C514": (BLOCK, "連坐處罰", "自己責任原則；憲法第二十三條比例原則。"),
+    "C515": (BLOCK, "永久或無期限之不利益", "憲法第二十三條比例原則：手段應為必要之最小侵害。"),
+    "C516": (ERROR, "不利處置前無陳述意見機會", "正當程序；釋字第四九一號：處分前應給予陳述及申辯之機會。"),
+    "C517": (ERROR, "不利處置無救濟規定", "憲法第十六條；釋字第四九一號：應表明救濟方法、期間及受理機關。"),
+    "C518": (BLOCK, "溯及課予不利益", "法治國原則之信賴保護及不溯及既往。"),
+    "C519": (BLOCK, "概括緊急權", "法律保留及權力分立；緊急情形亦不得停止章程或概括授權。"),
+    "C520": (BLOCK, "干預評議或議會之獨立", "權力分立；於學生自治為比照適用。"),
+    "C601": (BLOCK, "排除或凌駕章程", "章程為會內最高規範；依組織章程法規位階之規定，自治法律不得牴觸章程。"),
+    "C602": (BLOCK, "任期與章程不符", "自治法律不得變更章程所定任期。"),
+    "C603": (BLOCK, "員額與章程不符", "自治法律不得變更章程所定員額。"),
+    "C604": (BLOCK, "議決門檻與章程不符", "自治法律不得變更章程所定門檻。"),
+    "C607": (BLOCK, "無授權之命令限制權利", "法律保留：限制會員權利或課予義務，應有自治法律具體明確之授權。"),
     "S401": (WARN, "缺少必要章節或事項", "該類型法規通常應規定之事項未出現。"),
     "S402": (WARN, "第一條未載明依據或目的", "讀者無從判斷位階與授權範圍。"),
     "S403": (ERROR, "缺少施行日期", "應規定施行日期或授權另定。"),
     "M901": (WARN, "豁免註記未附理由", "使用 allow 註記時應寫明保留彈性的理由。"),
+    "M902": (WARN, "攔截事項不得以 allow 豁免", "僅部分攔截事項得以 justify 釋明；見合憲性關卡說明。"),
+    "M903": (WARN, "釋明不完整", "justify 應同時寫明目的、必要性、替代手段及救濟，每項十字以上。"),
 }
+
+# 得以書面釋明之攔截事項；其餘不得豁免，只能改寫
+JUSTIFIABLE = {"C501", "C502", "C503", "C504", "C508", "C512", "C513", "C515", "C518"}
+JUSTIFY_KEYS = ("目的", "必要性", "替代手段", "救濟")
+
+# 代碼: [(樣式, 排除樣式, 改寫建議)]；排除樣式比對整句
+_GROUP = (r"(?:男性|女性|男生|女生|本國籍|本國學生|外國籍|外籍生|外國學生|僑生|港澳生|陸生|大陸地區學生|身心障礙(?:者|學生)?|原住民(?:族)?(?:學生)?|"
+          r"同性戀(?:者)?|跨性別(?:者)?|同志|(?:佛|道|回|基督|天主)教徒|信仰[^，。；]{1,8}者|[\u4e00-\u9fff]{1,4}黨(?:黨)?員)")
+CONSTITUTION: dict[str, list[tuple[str, str, str]]] = {
+    "C501": [
+        (_GROUP + r"[^，。；]{0,10}(?:不得|喪失|不具|無)[^，。；]{0,14}(?:擔任|登記|參選|候選|當選|選舉|投票|參加|申請|加入|會員|補助|資格|權)", r"不得因|不得以|保障名額|無障礙",
+         "刪除身分條件；確為保障弱勢者，改寫為保障名額並說明目的"),
+        (r"(?:僅限|限於|限|僅)[^，。；]{0,4}" + _GROUP + r"[^，。；]{0,8}(?:為限|得|擔任|參加|登記|申請)?", r"不得因|不得以|保障名額|無障礙",
+         "改以與職務直接相關之資格，例如學籍或修業學期"),
+    ],
+    "C502": [
+        (r"(?:言論|發言|貼文|文宣|海報|傳單|刊物|會刊|報導|文章|評論|標語)[^。；]{0,30}(?:應|須)[^。；]{0,16}(?:審查|審核|核准|許可|同意|核可|核章)", r"張貼位置|張貼地點|版位|尺寸|以本會名義|代表本會|主席|議場",
+         "刪除內容審查；得規定張貼時間、地點及方式，並採事後處理"),
+        (r"(?:未經|非經)[^。；]{1,16}(?:審查|審核|核准|許可|同意)[^。；]{0,12}不得[^。；]{0,12}(?:發表|張貼|散布|刊登|發言|受訪|接受採訪|投書)", r"張貼位置|張貼地點|版位|尺寸|以本會名義|代表本會",
+         "限縮為「以本會名義對外發表」，或刪除"),
+    ],
+    "C503": [
+        (r"(?:不得|禁止|嚴禁)[^。；]{0,8}(?:批評|攻訐|質疑|詆毀|抹黑|反對|議論)", r"", "刪除；個案涉及誹謗者，由當事人循國家法律處理"),
+        (r"(?:不得|禁止|嚴禁)[^。；]{0,8}(?:發表|散布|張貼)[^。；]{0,12}(?:政治|負面|不利|不當|爭議)", r"以本會名義|代表本會", "刪除內容限制；得要求本會機關及帳號保持選舉中立"),
+        (r"(?:不得|禁止|嚴禁)[^。；]{0,14}政治(?:活動|表態|立場|言論)", r"以本會名義|代表本會|候選人|選舉委員|經費|會費|補助", "刪除；限縮為本會機關、帳號及經費應保持政治中立"),
+        (r"(?:不得|禁止|嚴禁)[^。；]{0,8}(?:損害|破壞|影響)[^。；]{0,6}(?:名譽|形象|校譽|會譽|聲譽)", r"", "刪除，或改列可查證之具體行為"),
+    ],
+    "C504": [
+        (r"(?:不得|禁止|嚴禁)[^。；]{0,10}(?:集會|遊行|示威|罷課|靜坐|(?:發起|參與|參加)[^。；]{0,4}連署|結社|組織[^。；]{0,6}(?:社團|聯盟|團體|政黨)|加入[^。；]{0,8}(?:政黨|社團|組織|工會))", r"以本會名義|代表本會|冒用|偽造", "刪除；得要求兼任職務者迴避利益衝突"),
+        (r"(?:集會|遊行|示威|靜坐|連署活動)[^。；]{0,12}(?:應|須)[^。；]{0,12}(?:核准|許可|同意)", r"場地", "改為「使用本會場地者，應登記時間及地點」"),
+    ],
+    "C505": [(r"(?:應|命|令|責令|須)[^。；]{0,16}(?:道歉|致歉|賠罪|悔過|認錯|自白|效忠)", r"得自願|自行決定", "改為公告評議決定書主文、更正不實內容或刊登澄清事實之聲明")],
+    "C506": [(r"(?:應|須)[^。；]{0,10}(?:參加|出席|參與)[^。；]{0,10}(?:禮拜|彌撒|法會|祭祀|祭典|祈禱|宗教)", r"尊重|自由|自願", "改為自由參加，並明定不參加者不受不利益")],
+    "C507": [(r"(?:應|須|得要求|得命|得令)[^。；]{0,16}(?:提供|交付|提出|繳交|檢視|檢查|查閱|交出)[^。；]{0,10}(?:密碼|手機|私人訊息|私訊|對話紀錄|通訊紀錄|通聯|病歷)", r"移交|本會[^。；]{0,8}帳號|公務", "刪除；證據由當事人自願提出，評議機關得就未提出之事實為判斷")],
+    "C508": [
+        (r"(?:公告|公布|公開|張貼)[^。；]{0,20}(?:學號|身分證|電話|住址|成績|病歷|(?:未繳|欠繳|積欠)[^。；]{0,12}(?:名單|姓名|者))", r"遮蔽|隱去|代替姓名|去識別", "改為僅公告人數或去識別化資料"),
+        (r"(?:未繳|欠繳|積欠|逾期)[^。；]{0,16}(?:名單|姓名|學號)[^。；]{0,10}(?:公告|公布|公開|張貼)", r"遮蔽|隱去|代替姓名|去識別", "改為個別書面通知本人"),
+    ],
+    "C509": [(r"拘留|留置[^。；]{0,4}(?:人員|會員|學生|行為人)|拘禁|禁足|搜身|搜索(?!引擎|功能)|強制帶離|扣留[^。；]{0,4}(?:會員|學生|人員|行為人)", r"", "刪除；會場秩序得請其離場，現行犯依國家法律報警處理")],
+    "C510": [(r"(?:沒收|扣押|扣留|沒入)[^。；]{0,10}(?:財物|物品|手機|證件|學生證|器材|財產|作品)", r"", "改為請求返還、賠償或停止借用資格")],
+    "C511": [
+        (r"(?:不得|禁止|嚴禁)[^。；]{0,10}(?:向[^。；]{0,8}(?:法院|學校|教育部|主管機關|校外)[^。；]{0,8}(?:申訴|陳情|檢舉|起訴|提告|救濟)|提起(?:訴訟|訴願|行政訴訟|申訴)|聲明不服|對外申訴|陳情(?!人)|檢舉(?!人))", r"", "刪除；得規定會內救濟期限，但應載明不影響其他救濟"),
+        (r"(?:放棄|拋棄)[^。；]{0,8}(?:申訴|訴訟|救濟|異議|法律追訴|追訴)[^。；]{0,4}權", r"", "刪除"),
+        (r"(?:決定|裁決|決議|處分|裁判)[^。；]{0,8}(?:為|係|屬)[^。；]{0,4}(?:最終|終局|定案)[^。；]{0,20}(?:不得|不接受|不受理)", r"", "改為「不服者，得自收受之翌日起三十日內聲請評議；不影響依國家法令提起其他救濟之權利」"),
+        (r"不得(?:再)?(?:有|提出)?(?:任何)?(?:異議|申訴|救濟)", r"", "改列救濟管道及期限"),
+        (r"(?:應|須)先[^。；]{0,16}(?:本會|評議)[^。；]{0,16}(?:始得|方得|才得)[^。；]{0,10}(?:起訴|提起訴訟|向法院|向學校)", r"", "刪除前置要求；會內評議不得作為國家救濟之前提"),
+    ],
+    "C512": [
+        (r"(?:停止|喪失|剝奪|褫奪|不得行使|不得享有)[^。；，]{0,12}(?:選舉權|投票權|罷免權|參政權)", r"不得(?:以|因)|休學|喪失會員資格", "刪除；不利效果限於申請補助、借用器材或擔任特定職務"),
+        (r"(?:未繳|欠繳|積欠)[^。；]{0,10}會費[^。；]{0,8}(?:無|不得|喪失|不具)[^。；]{0,8}(?:投票|選舉|被選舉|罷免|連署|登記為)", r"不得(?:以|因)", "刪除；選舉權來自當然會員資格，會費差異只能反映在活動優惠等福利"),
+        (r"(?:繳[^。；，]{0,10}會費|繳費)[^。；]{0,14}(?:始|方|才)(?:得|有|能)[^。；]{0,10}(?:投票|選舉|連署|登記)", r"不得(?:以|因)", "刪除繳費條件；選舉權來自當然會員資格"),
+    ],
+    "C513": [
+        (r"(?:繳費|繳納會費|幹部|社長|資深)[^。；]{0,14}(?:二|兩|三|四|五)票|加權計票", r"", "改為每一選舉人一票，票票等值"),
+        (r"(?:會長|副會長|會員|議員|學生代表)[^。；]{0,20}(?<!不)(?<!無)記名(?:方式)?投票", r"議長|議案", "改為不記名投票"),
+    ],
+    "C514": [(r"連坐|(?:一人|部分成員|成員之一|任一成員)[^。；]{0,16}(?:全體|全社|全班|所屬)[^。；]{0,12}(?:停權|處分|停止|懲處|受罰|扣)|全體[^。；]{0,8}(?:連帶受|一併受)?(?:處分|停權|懲處)", r"不得", "限於行為人本人；團體應有可歸責之行為始得處置")],
+    "C515": [(r"(?:永久|終身|永遠|無限期)[^。；]{0,10}(?:停止|停權|不得|喪失|禁止|除名|取消|撤銷)|(?:不得|停止|停權|喪失)[^。；]{0,12}(?:永久|終身|無限期)", r"不得(?:以|為)", "定明期間，例如一年，並規定恢復資格之條件")],
+    "C518": [(r"(?:溯及|追溯)[^。；]{0,30}(?:處分|停權|義務|會費|喪失|返還|資格|懲處|補繳)|(?:施行前|公布前|過去)[^。；]{0,20}(?:亦|仍|應)[^。；]{0,10}(?:處分|停權|補繳|懲處|撤銷)", r"有利", "改為僅適用施行後之行為；處理中案件另定過渡條款")],
+    "C519": [
+        (r"(?:停止|暫停|凍結)[^。；]{0,8}(?:本章程|組織章程|章程)", r"", "刪除；章程不得以會議決議或命令停止"),
+        (r"(?:會長|行政中心|議長)[^。；]{0,14}得[^。；]{0,12}(?:為必要之處置|為一切必要|採取一切|採取必要措施|不受[^。；]{0,14}限制)", r"", "列舉得採取之措施、期間上限及事後審查"),
+    ],
+    "C520": [
+        (r"(?:會長|學生議會|議長|行政中心|學校|本校)[^。；]{0,12}得[^。；]{0,10}(?:撤銷|變更|否決|駁回|推翻|不執行|拒絕執行)[^。；]{0,10}(?:評議|裁判|判決)", r"", "刪除；不服評議決定者，循重行評議程序"),
+        (r"(?:評議決定|評議決定書|判決|裁判書)[^。；]{0,14}(?:應|須)[^。；]{0,10}(?:經|報|送)[^。；]{0,12}(?:核准|核定|同意)", r"", "改為公告後即生效力"),
+        (r"會長[^。；]{0,12}得[^。；]{0,8}(?:解散[^。；]{0,6}議會|(?:免除|解除|撤換)[^。；]{0,10}(?:評議委員|學生法官|議員))", r"", "刪除；任免依章程所定彈劾或罷免程序"),
+        (r"(?:停止|暫停|禁止)[^。；]{0,6}(?:學生議會|評議委員會|學生法院)[^。；]{0,8}(?:開會|受理|運作|職權)", r"未達", "刪除"),
+    ],
+}
+_SANCTION = r"停止[^。；]{0,16}(?:資格|職權|權利)|停權|解職|解除[^。；]{0,4}職務|除名|撤銷[^。；]{0,8}(?:資格|登記|補助)|取消[^。；]{0,6}資格|喪失[^。；]{0,8}資格"
 
 VAGUE: list[tuple[str, str]] = [
     (r"適當|適切|妥適|妥善|適宜", "改列具體標準，或寫明由誰依哪些因素、經何程序決定"),
@@ -376,7 +483,7 @@ VAGUE: list[tuple[str, str]] = [
     (r"(?:相關|有關)(?:單位|人員|人士|事項|事宜|文件|資料|程序|部門|機關|措施|證明|團體)", "寫出名稱；項目較多時分款列舉"),
     (r"情節(?:嚴重|重大|輕微|較輕|較重)", "改以次數、金額、期間或結果界定輕重"),
     (r"重大|嚴重|顯著|明顯|巨大", "改以金額、人數、日數或比例界定，或於定義條文界定該用語"),
-    (r"儘速|儘快|盡速|盡快|從速|及時|適時|即時|立即|即刻|馬上", "改為「自○○之翌日起○日內」；須即時者改為「○小時內」"),
+    (r"儘速|儘快|盡速|盡快|從速|(?<!期)及時(?!間)|適時|即時|立即|即刻|馬上", "改為「自○○之翌日起○日內」；須即時者改為「○小時內」"),
     (r"酌情|酌予|酌量|斟酌|得視|視情況|視情形|視實際|視狀況", "寫明裁量主體、考量因素及上限"),
     (r"合理|正當理由|正當事由|不正當", "列舉可接受之事由，例如傷病、喪假、學校公務"),
     (r"一定(?:比例|人數|期間|金額|程度|時間|數量)", "寫出數字"),
@@ -543,6 +650,31 @@ def _clause_before(text: str, pos: int) -> str:
     return text[start + 1:pos]
 
 
+def justified(text: str) -> bool:
+    """釋明須同時具備四項，且每項至少十字。"""
+    parts = re.split("(" + "|".join(JUSTIFY_KEYS) + ")[：:]", text)
+    got = {parts[i]: parts[i + 1].strip("；;，, 。") for i in range(1, len(parts) - 1, 2)}
+    return all(len(got.get(k, "")) >= 10 for k in JUSTIFY_KEYS)
+
+
+def constitution_hits(t: str, lead: str = "") -> list[tuple[str, int, int, str]]:
+    """回傳 (代碼, 起, 迄, 改寫建議)。引導語或前文為禁止規定者，不視為違反。"""
+    hits = []
+    if lead and re.search(r"不得|不適用|無效|應不受理|不予受理", lead):
+        return hits
+    for code, pats in CONSTITUTION.items():
+        for pat, skip, tip in pats:
+            for m in re.finditer(pat, t):
+                start = max((t.rfind(c, 0, m.start()) for c in "。；"), default=-1) + 1
+                ends = [i for i in (t.find(c, m.end()) for c in "。；") if i >= 0]
+                sent = t[start:min(ends) if ends else len(t)]
+                if (skip and re.search(skip, sent)) or re.search(r"不得|不應|禁止|無權|不因此|不致|避免|防止", t[start:m.start()]):
+                    continue
+                hits.append((code, m.start(), m.end(), tip))
+                break
+    return hits
+
+
 class Linter:
     def __init__(self, law: Law, corpus: dict[str, Law] | None = None):
         self.law, self.corpus, self.out = law, corpus or {}, []
@@ -577,7 +709,21 @@ class Linter:
         self.check_structure()
         for ln in self.law.bad_allow:
             self.add("M901", ln, None, self.law.lines[ln - 1])
-        kept = [f for f in self.out if not any(s <= f.line <= e and c in (f.code, "ALL") and w for s, e, c, w in self.law.allow)]
+        kept = []
+        for f in self.out:
+            waived = any(s <= f.line <= e and c in (f.code, "ALL") and w for s, e, c, w in self.law.allow)
+            if RULES[f.code][0] == BLOCK:
+                if waived:
+                    kept.append(Finding("M902", WARN, f.line, f.article, f.excerpt, RULES["M902"][1], RULES["M902"][2], f.path))
+                why = self.law.justify.get((f.line, f.code))
+                if why is not None and f.code in JUSTIFIABLE:
+                    if justified(why):
+                        f.severity, f.message = WARN, f.message + "（已附釋明，提案時應一併公開，並由評議機關確認）"
+                    else:
+                        kept.append(Finding("M903", WARN, f.line, f.article, f.excerpt, RULES["M903"][1], RULES["M903"][2], f.path))
+                kept.append(f)
+            elif not waived:
+                kept.append(f)
         seen, uniq = set(), []
         for f in sorted(kept, key=lambda f: (f.line, SEV_ORDER[f.severity], f.code)):
             key = (f.code, f.line, f.excerpt)
@@ -766,6 +912,11 @@ class Linter:
             for m in re.finditer(r"[0-9０-９]+\s*[/／]\s*[0-9０-９]+(?=[\u4e00-\u9fff])|(?<![A-Za-z0-9./@_-])[0-9０-９]+(?![A-Za-z0-9./@_-])", t):
                 self.add("W206", ln, a, t[max(0, m.start() - 5):m.end() + 5], "改用國字小寫")
             self._legal(a, t, ln)
+            lead = a.paras[pi].text if lv != "項" else ""
+            for code, s0, e0, tip in constitution_hits(t, lead):
+                self.add(code, ln, a, t[max(0, s0 - 4):e0 + 8], f"依據：{RULES[code][2]}　改寫：{tip}")
+        self._charter()
+        self._due_process()
         for concept, names in SYNONYMS:
             found = []
             for n in names:
@@ -856,6 +1007,64 @@ class Linter:
             if not re.search(r"由[^，。]{2,14}(?:以[^，。]{2,8})?$", t[:m.start()].split("，")[-1]) and not re.search(r"以(?:自治)?(?:法律|命令|法規)", m.group(0)):
                 self.add("L310", ln, a, t[max(0, m.start() - 14):m.end()], "改為「……之辦法，由○○定之」，並寫明授權事項")
 
+    def _due_process(self) -> None:
+        """不利處置之程序及救濟；章程由程序法補充，不在此檢查。"""
+        if self.law.kind == "charter":
+            return
+        for a, pi, _, lv, t, ln in segments(self.law):
+            lead = a.paras[pi].text if lv != "項" else ""
+            m = re.search(_SANCTION, t)
+            if not m or re.search(r"不得|不服|恢復|尚未", t[max(0, m.start() - 16):m.start()] + t[m.end():m.end() + 6]) or re.search(r"不得", lead):
+                continue
+            if not re.search(r"陳述意見|答辯|申辯|到場陳述", self.full):
+                self.add("C516", ln, a, t[max(0, m.start() - 8):m.end() + 8], "增訂：「○○作成前項決定前，應以書面通知行為人自收受通知之翌日起七日內陳述意見。」")
+            if not re.search(r"聲請評議|聲請重行|評議委員會|學生法院|不服[^。]{0,30}得|救濟", self.full):
+                self.add("C517", ln, a, t[max(0, m.start() - 8):m.end() + 8], "增訂：「不服前項決定者，得自收受書面通知之翌日起三十日內，向評議委員會聲請評議。」")
+            return
+
+    def _charter(self) -> None:
+        """牴觸章程之檢查；需數字比對者，僅於 --corpus 含章程時進行。"""
+        law = self.law
+        if law.kind == "charter":
+            return
+        for a, pi, _, lv, t, ln in segments(law):
+            lead = a.paras[pi].text if lv != "項" else ""
+            m = re.search(r"(?:不受|排除|不適用|優先於|停止適用)[^。；]{0,8}(?:組織章程|本會章程|學生會章程)(?!第[^。；]{1,12}(?:但書|規定之程序))"
+                          r"|章程[^。；]{0,12}(?:牴觸|不一致|不同|衝突)[^。；]{0,8}(?:依|以|適用)本(?:法|條例|辦法|細則|規則)", t)
+            if m and not re.search(r"不得", t[:m.start()] + lead):
+                self.add("C601", ln, a, t[max(0, m.start() - 6):m.end() + 8], "刪除；需變更章程所定事項者，依章程修正程序辦理")
+            if law.kind == "order" and not re.search(r"依(?:據)?[^。]{2,40}(?:法|條例|通則|章程)第[^。]{1,6}條", law.articles[0].body()):
+                m = re.search(_SANCTION + r"|罰款|應(?:負擔|繳納|賠償)", t)
+                if m and "不得" not in t[:m.start()]:
+                    self.add("C607", ln, a, t[max(0, m.start() - 8):m.end() + 8], "先於自治法律增訂授權條文，寫明授權事項及範圍，再訂定本命令")
+        charter = next((x for x in self.corpus.values() if x.kind == "charter"), None)
+        if charter is None:
+            return
+        base = "\n".join(a.body() for a in charter.articles)
+        role = r"(副會長|會長|議員|評議委員|選舉委員)[^。；，]{0,6}之?任期(?:為)?([一二三四半])(?:學)?(年|學期)"
+        terms = {m.group(1): m.group(2) + m.group(3) for m in re.finditer(role, base)}
+        seat = r"(?:(評議委員會|選舉委員會)置(?:評議|選舉)?委員|置(副會長|會長|副議長|議長|秘書長))([一二三四五六七八九十]+)人"
+        seats = {m.group(1) or m.group(2): m.group(3) for m in re.finditer(seat, base)}
+        fr = r"([二三四五六七八九十百]+分之[一二三四五六七八九十百]+|過半數)"
+        marks = [("學生議會開會額數", r"議員總額" + fr + r"(?:以上)?(?:之)?出席[^。；]{0,4}始得開會"),
+                 ("彈劾案提議門檻", r"彈劾案[^。；]{0,8}議員總額" + fr + r"[^。；]{0,4}提議"),
+                 ("彈劾案移送門檻", r"議員總額" + fr + r"[^。；]{0,4}同意後，移送評議"),
+                 ("覆議維持原決議門檻", r"覆議[^。]{0,40}出席議員" + fr + r"[^。；]{0,6}維持原決議"),
+                 ("章程修正出席門檻", r"(?:章程修正案|修正本?章程)[^。]{0,40}議員總額" + fr + r"[^。；]{0,4}出席")]
+        limits = {n: m.group(1) for n, p in marks if (m := re.search(p, base))}
+        for a, pi, _, lv, t, ln in segments(law):
+            for m in re.finditer(role, t):
+                if m.group(1) in terms and terms[m.group(1)] != m.group(2) + m.group(3):
+                    self.add("C602", ln, a, m.group(0), f"章程所定{m.group(1)}任期為{terms[m.group(1)]}；改為引用章程，或先修正章程")
+            for m in re.finditer(seat, t):
+                k = m.group(1) or m.group(2)
+                if k in seats and seats[k] != m.group(3):
+                    self.add("C603", ln, a, m.group(0), f"章程所定為{seats[k]}人；改為引用章程，或先修正章程")
+            for n, p in marks:
+                m = re.search(p, t)
+                if m and n in limits and limits[n] != m.group(1):
+                    self.add("C604", ln, a, m.group(0), f"章程所定{n}為{limits[n]}；改為引用章程，或先修正章程")
+
     # -- 結構 --------------------------------------------------------------
     def check_structure(self) -> None:
         law = self.law
@@ -899,8 +1108,10 @@ def render_text(law: Law, fs: list[Finding], hidden: int) -> str:
         out.append(f"  [{f.severity}] {f.code} 第 {f.line} 行 {f.article}：{f.message}")
         out.append(f"      原文：{f.excerpt}")
         out.append(f"      建議：{f.suggestion}")
-    n = {s: sum(f.severity == s for f in fs) for s in (ERROR, WARN, INFO)}
-    out.append(f"  小計：錯誤 {n[ERROR]}、警告 {n[WARN]}、提示 {n[INFO]}" + (f"（另有 {hidden} 則較低等級未顯示，加 --level info 查看）" if hidden else ""))
+    n = {s: sum(f.severity == s for f in fs) for s in (BLOCK, ERROR, WARN, INFO)}
+    if n[BLOCK]:
+        out.append(f"  ⛔ 攔截 {n[BLOCK]} 項：改寫或釋明前，不得輸出定稿或提案。")
+    out.append(f"  小計：攔截 {n[BLOCK]}、錯誤 {n[ERROR]}、警告 {n[WARN]}、提示 {n[INFO]}" + (f"（另有 {hidden} 則較低等級未顯示，加 --level info 查看）" if hidden else ""))
     return "\n".join(out)
 
 
@@ -911,8 +1122,41 @@ def render_md(law: Law, fs: list[Finding]) -> str:
     return "\n".join(out if fs else out[:2] + ["未發現問題。"]) + "\n"
 
 
+GATE_NOTE = ("本報告以文字樣式比對，只能提示疑義，不能認定違憲或合憲。國家法令是否違憲，由憲法法庭判斷；"
+             "本會法規有無牴觸章程，由本會評議機關決定。")
+
+
+def gate_md(results: list[tuple[Law, list[Finding]]], has_charter: bool) -> str:
+    """防違憲攔截報告。"""
+    out = ["# 合憲性檢核報告", ""]
+    total = sum(1 for _, fs in results for f in fs if f.severity == BLOCK)
+    doubt = sum(1 for _, fs in results for f in fs if f.severity != BLOCK and f.code[0] == "C")
+    out += [f"**結果：{'攔截，不得輸出定稿' if total else '未發現應攔截事項'}**　攔截 {total} 項，其他合憲性疑義 {doubt} 項。", ""]
+    if not has_charter:
+        out += ["未提供組織章程，任期、員額及門檻有無牴觸章程，未經檢查。", ""]
+    esc = lambda x: x.replace("|", "｜").replace("\n", " ")
+    for law, fs in results:
+        rows = [f for f in fs if f.severity == BLOCK or f.code[0] == "C" or f.code in ("M902", "M903")]
+        out += [f"## {law.title}", ""]
+        if not rows:
+            out += ["未發現應攔截事項。", ""]
+            continue
+        out += ["| 結果 | 代碼 | 條次 | 原文 | 疑義 | 依據及改寫 | 得否釋明 |", "|---|---|---|---|---|---|---|"]
+        for f in rows:
+            basis = f.suggestion if f.suggestion.startswith("依據") else f"依據：{RULES[f.code][2]}　改寫：{f.suggestion}"
+            can = "得" if f.code in JUSTIFIABLE else ("否" if RULES[f.code][0] == BLOCK else "不適用")
+            out.append(f"| {f.severity} | {f.code} | {f.article} | {esc(f.excerpt)} | {esc(f.message)} | {esc(basis)} | {can} |")
+        out.append("")
+    return "\n".join(out + ["---", "", GATE_NOTE]) + "\n"
+
+
+def blocked(law: Law, corpus: dict[str, Law] | None = None) -> list[Finding]:
+    """供輸出程式使用：回傳仍應攔截之事項。"""
+    return [f for f in Linter(law, corpus).run() if f.severity == BLOCK]
+
+
 def rules_md() -> str:
-    names = {"F": "體例", "R": "引用", "A": "明確性（灰色地帶）", "W": "用字用語", "L": "合法性風險", "S": "結構", "M": "註記"}
+    names = {"F": "體例", "R": "引用", "A": "明確性（灰色地帶）", "W": "用字用語", "L": "合法性風險", "C": "合憲性（防違憲攔截）", "S": "結構", "M": "註記"}
     out, cur = [], ""
     for code, (sev, name, why) in RULES.items():
         if code[0] != cur:
@@ -930,6 +1174,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--level", default="warning", choices=list(LEVELS), help="顯示的最低等級（預設 warning）")
     ap.add_argument("--fail-on", default="error", choices=list(LEVELS) + ["never"], help="達到此等級時回傳非零結束碼（預設 error）")
     ap.add_argument("--format", default="text", choices=["text", "md", "json", "github"])
+    ap.add_argument("--gate", action="store_true", help="輸出防違憲攔截報告（Markdown）；有攔截事項時結束碼為 2")
     ap.add_argument("--rules", action="store_true", help="列出全部規則後結束")
     ns = ap.parse_args(argv)
     if ns.rules:
@@ -940,7 +1185,11 @@ def main(argv: list[str] | None = None) -> int:
     texts = [("-", sys.stdin.read())] if ns.paths == ["-"] else [(str(p), p.read_text(encoding="utf-8-sig")) for p in collect(ns.paths)]
     laws = [parse(t, p, ns.type) for p, t in texts]
     corpus = {short_name(l.title): l for l in laws if l.title} if ns.corpus else {}
-    worst, records, chunks = 3, [], []
+    if ns.gate:
+        results = [(law, Linter(law, corpus).run()) for law in laws]
+        print(gate_md(results, any(l.kind == "charter" for l in laws) and ns.corpus))
+        return 2 if any(f.severity == BLOCK for _, fs in results for f in fs) else 0
+    worst, records, chunks = 9, [], []
     for law in laws:
         fs = Linter(law, corpus).run()
         worst = min([worst] + [SEV_ORDER[f.severity] for f in fs])
@@ -950,12 +1199,14 @@ def main(argv: list[str] | None = None) -> int:
         elif ns.format == "md":
             chunks.append(render_md(law, shown))
         elif ns.format == "github":
-            gh = {ERROR: "error", WARN: "warning", INFO: "notice"}
+            gh = {BLOCK: "error", ERROR: "error", WARN: "warning", INFO: "notice"}
             chunks += [f"::{gh[f.severity]} file={f.path},line={f.line},title={f.code} {f.message}::{f.article}：{f.excerpt}　建議：{f.suggestion}" for f in shown]
         else:
             chunks.append(render_text(law, shown, len(fs) - len(shown)))
     print(json.dumps(records, ensure_ascii=False, indent=2) if ns.format == "json" else "\n\n".join(chunks) if ns.format != "github" else "\n".join(chunks))
-    return 0 if ns.fail_on == "never" or worst > LEVELS[ns.fail_on] else 1
+    if ns.fail_on == "never" or worst > LEVELS[ns.fail_on]:
+        return 0
+    return 2 if worst == SEV_ORDER[BLOCK] else 1
 
 
 if __name__ == "__main__":

@@ -9,8 +9,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from lawkit import cli, lawcompare, prompt, scaffold  # noqa: E402
-from lawkit.lawlint import RULES, Linter, cn2int, int2cn, lint_text, parse, short_name  # noqa: E402
+from lawkit import cli, doclint, lawcompare, prompt, scaffold  # noqa: E402
+from lawkit.lawlint import BLOCK, CONSTITUTION, JUSTIFIABLE, RULES, Linter, blocked, constitution_hits, cn2int, int2cn, lint_text, parse, short_name  # noqa: E402
 
 
 def codes(body, title="測試大學學生會測試法", first="本法依組織章程第二條規定制定之。", **kw):
@@ -204,7 +204,7 @@ def test_compact_prompt_fits_small_limits():
 
 def test_skill_frontmatter_and_links():
     dirs = [p.parent for p in (ROOT / "skills").glob("*/SKILL.md")]
-    assert len(dirs) == 10
+    assert len(dirs) == 12
     for d in dirs:
         t = (d / "SKILL.md").read_text(encoding="utf-8")
         name = re.search(r"^name: (.+)$", t, re.M).group(1)
@@ -225,7 +225,7 @@ def test_bundled_linter_runs_standalone():
     d = ROOT / "skills/tw-sa-amendment"
     r = subprocess.run([sys.executable, str(d / "scripts/lawlint.py"), str(ROOT / "examples/before.md"), "--format", "json"],
                        capture_output=True, text=True, encoding="utf-8")
-    assert r.returncode == 1
+    assert r.returncode == 2  # 有攔截事項
     assert json.loads(r.stdout)[0]["articles"] == 9
     r = subprocess.run([sys.executable, str(d / "scripts/lawcompare.py"), str(ROOT / "examples/before.md"), str(ROOT / "examples/after.md")],
                        capture_output=True, text=True, encoding="utf-8")
@@ -247,3 +247,257 @@ def test_release_notes_cover_every_skill():
     assert r.returncode == 0
     for d in (ROOT / "skills").iterdir():
         assert f"`{d.name}.zip`" in r.stdout
+
+
+# -- 防違憲關卡 --------------------------------------------------------------
+C_CASES = [
+    ("C501", "外籍生不得擔任行政中心人員。", "具有本校學籍之會員，得擔任行政中心人員。"),
+    ("C501", "本職務僅限男性登記。", "本會不得因會員之性別限制登記。"),
+    ("C501", "本職務僅限男性登記。", "原住民族學生保障名額一人，限原住民族學生登記。"),
+    ("C502", "會員張貼之海報，應先經行政中心審查。", "會員張貼海報，應於活動部公告之張貼地點為之，並應經活動部同意使用版位。"),
+    ("C502", "未經會長同意，會員不得接受採訪。", "未經會長同意，行政中心人員不得以本會名義接受採訪。"),
+    ("C502", "會員之發言應經行政中心核准。", "議員發言應經主席同意。"),
+    ("C503", "會員不得批評本會。", "選舉委員不得為候選人宣傳。"),
+    ("C503", "會員不得損害校譽。", "會員不得毀損本會財產。"),
+    ("C504", "會員不得加入政黨。", "選舉委員不得兼任議員。"),
+    ("C504", "會員集會應經會長許可。", "使用本會場地集會者，應於三日前登記場地使用時間。"),
+    ("C505", "行為人應公開道歉。", "行政中心應公告評議決定書主文。"),
+    ("C506", "行政中心人員應參加祈福法會。", "行政中心人員應參加交接說明會。"),
+    ("C507", "會員應提供手機供活動部檢查。", "離職人員應移交本會社群平臺帳號之密碼。"),
+    ("C508", "財務部應公告未繳納會費者之名單。", "財務部應公告繳納會費之人數。"),
+    ("C508", "財務部應公告申請人姓名及學號。", "公告時，應遮蔽會員之學號及電話。"),
+    ("C509", "活動部得搜查並留置行為人。", "主席得令其離開會場。"),
+    ("C510", "活動部得扣留借用人之學生證。", "活動部得請求借用人返還器材。"),
+    ("C511", "會員不得就本決定向法院起訴。", "聲請評議不影響會員依國家法令提起訴訟之權利。"),
+    ("C511", "本會之決定為最終決定，不得異議。", "本會不得對檢舉人為不利處置。"),
+    ("C511", "會員應先向本會聲請評議，始得向法院起訴。", "不服者，得自收受之翌日起三十日內聲請評議。"),
+    ("C512", "受停權處分者，喪失選舉權。", "本會不得以會員未繳納會費為由，停止其選舉權。"),
+    ("C512", "繳納會費者始得投票。", "選舉人應持學生證領票。"),
+    ("C513", "繳納會費者一人二票。", "每一選舉人一票。"),
+    ("C513", "會長之選舉以記名投票為之。", "會長之選舉以不記名投票為之。"),
+    ("C514", "社團成員之一違規者，全社停權一學期。", "違規者停止借用資格三十日。"),
+    ("C515", "違反者永久不得申請補助。", "違反者一年內不得申請補助。"),
+    ("C518", "未繳納者應溯及補繳去年度會費。", "本法不溯及既往。"),
+    ("C519", "緊急時，會長得為必要之處置。", "會長得動支預備金，每件以新臺幣五萬元為限。"),
+    ("C519", "學生議會得決議停止適用組織章程。", "本法不得變更組織章程所定事項。"),
+    ("C520", "評議決定書應經會長核准後公告。", "評議決定書應於作成後七日內公告。"),
+    ("C520", "會長得解散學生議會。", "會長得請求學生議會召開臨時會。"),
+    ("C601", "本法優先於組織章程適用。", "本法不得牴觸組織章程。"),
+]
+
+
+@pytest.mark.parametrize("code,bad,good", C_CASES)
+def test_constitution_rule(code, bad, good):
+    assert code in codes(bad), f"{code} 應攔截：{bad}"
+    assert not {c for c in codes(good) if c[0] == "C" and c not in ("C516", "C517")}, f"不應攔截：{good}"
+    assert RULES[code][0] == BLOCK
+
+
+def test_every_constitution_pattern_has_a_case():
+    assert set(CONSTITUTION) <= {c for c, _, _ in C_CASES}
+
+
+def test_prohibition_lead_is_not_a_violation():
+    body = "本會各機關不得為下列行為：\n\n一、停止學生議會開會。\n\n二、扣留會員之學生證。"
+    assert not {"C520", "C510"} & codes(body)
+
+
+def test_due_process():
+    bad = "違反者，停止其申請補助之資格一年。"
+    assert {"C516", "C517"} <= codes(bad)
+    good = bad + "\n\n行政中心為前項決定前，應以書面通知行為人自收受之翌日起七日內陳述意見。\n\n不服前項決定者，得自收受之翌日起三十日內，向評議委員會聲請評議。"
+    assert not {"C516", "C517"} & codes(good)
+
+
+def _law(body):
+    return parse(f"# 測試大學學生會測試法\n\n### 第一條（制定依據）\n\n本法依組織章程第二條規定制定之。\n\n### 第二條（內容）\n\n{body}\n\n### 第三條（施行日期）\n\n本法自公布日施行。\n")
+
+
+def test_allow_cannot_waive_block():
+    law = _law("<!-- lawlint: allow C515 理由：情節嚴重 -->\n違反者永久不得申請補助。")
+    got = {f.code: f.severity for f in Linter(law).run()}
+    assert got["C515"] == BLOCK and "M902" in got
+
+
+def test_justification_downgrades_only_justifiable():
+    why = "目的：保障原住民族學生參與自治之機會；必要性：近三屆均無原住民族學生當選議員；替代手段：曾採宣導及輔導參選仍無成效；救濟：不服登記審查者得聲請評議委員會評議"
+    ok = _law(f"<!-- lawlint: justify C501 {why} -->\n本職務僅限女性登記。")
+    assert {f.code: f.severity for f in Linter(ok).run()}["C501"] == "警告"
+    short = _law("<!-- lawlint: justify C501 目的：公平 -->\n本職務僅限女性登記。")
+    got = {f.code: f.severity for f in Linter(short).run()}
+    assert got["C501"] == BLOCK and "M903" in got
+    assert "C505" not in JUSTIFIABLE
+    never = _law(f"<!-- lawlint: justify C505 {why} -->\n行為人應公開道歉。")
+    assert {f.code: f.severity for f in Linter(never).run()}["C505"] == BLOCK
+
+
+@pytest.mark.parametrize("code,bad,good", [
+    ("C602", "會長之任期二年，自每年八月一日起算。", "會長之任期一年，自每年八月一日起算。"),
+    ("C603", "評議委員會置評議委員五人。", "評議委員會置評議委員七人。"),
+    ("C604", "學生議會應有議員總額三分之一以上出席，始得開會。", "學生議會應有議員總額二分之一以上出席，始得開會。"),
+    ("C604", "彈劾案應經議員總額四分之一以上提議。", "彈劾案應經議員總額三分之一以上提議。"),
+])
+def test_charter_conflict(code, bad, good):
+    charter = parse((ROOT / "templates/01-charter.md").read_text(encoding="utf-8"))
+    corpus = {short_name(charter.title): charter}
+    assert code in {f.code for f in blocked(_law(bad), corpus)}
+    assert not blocked(_law(good), corpus)
+
+
+def test_order_without_authority_is_blocked():
+    t = "# 測試大學學生會借用辦法\n第一條 為管理器材，訂定本辦法。\n第二條 逾期者，停止其借用資格三十日。\n第三條 本辦法自發布日施行。\n"
+    assert "C607" in {f.code for f in blocked(parse(t))}
+    assert "C607" not in {f.code for f in blocked(parse(t.replace("為管理器材，訂定本辦法。", "本辦法依財務法第二十四條第四項規定訂定之。")))}
+
+
+def test_gate_and_export_refuse(tmp_path, capsys):
+    before = str(ROOT / "examples/before.md")
+    assert cli.main(["gate", before]) == 2
+    out = capsys.readouterr().out
+    assert "不得輸出定稿" in out and "不能認定違憲或合憲" in out
+    assert cli.main(["gate", str(ROOT / "templates")]) == 0
+    target = tmp_path / "x.txt"
+    assert cli.main(["export", before, "-o", str(target)]) == 2 and not target.exists()
+    assert cli.main(["export", before, "-o", str(target), "--draft"]) == 0
+    assert "未通過合憲性檢核" in target.read_text(encoding="utf-8")
+    cmp = tmp_path / "c.md"
+    assert lawcompare.main([str(ROOT / "examples/after.md"), before, "-o", str(cmp)]) == 2 and not cmp.exists()
+    assert lawcompare.main([before, str(ROOT / "examples/after.md"), "-o", str(cmp), "--charter", str(ROOT / "templates/01-charter.md")]) == 0
+
+
+# -- 公文及裁判書 ------------------------------------------------------------
+DOCS = sorted((ROOT / "documents").glob("*.md"))
+
+
+def dcodes(text, laws=None):
+    return {f.code for f in doclint.lint(doclint.Doc(text), laws)}
+
+
+@pytest.mark.parametrize("path", DOCS, ids=lambda p: p.stem)
+def test_document_templates_clean(path):
+    laws = {short_name(x.title): x for x in (parse(f.read_text(encoding="utf-8")) for f in (ROOT / "templates").glob("*.md"))}
+    bad = [f for f in doclint.lint(doclint.Doc(path.read_text(encoding="utf-8")), laws) if f.severity != "提示"]
+    assert not bad, bad
+
+
+def test_documents_cover_scaffold_and_types():
+    assert {p.name for p in DOCS} == set(scaffold.DOCUMENTS.values())
+    assert {doclint.doc_type(p.read_text(encoding="utf-8")) for p in DOCS} == set(doclint.TYPES)
+
+
+@pytest.mark.parametrize("code,name,old,new", [
+    ("D711", "letter-to-school", "# {{學校全銜}}學生會　函", "# 國立範例大學　函"),
+    ("D711", "letter-to-school", "# {{學校全銜}}學生會　函", "# 教育部　函"),
+    ("D711", "judgment-annul", "# {{學校全銜}}學生會評議委員會　評議決定書", "# 臺灣臺北地方法院判決"),
+    ("D701", "letter-to-school", "發文字號：", "字號："),
+    ("D703", "letter-to-school", "，請備查。", "。"),
+    ("D704", "letter-to-school", "二、旨揭法規", "二、請查照。旨揭法規"),
+    ("D706", "notice", "發文日期：中華民國○年○月○日", "發文日期：2026年12月22日"),
+    ("D708", "notice", "三、登記地點", "四、登記地點"),
+    ("D709", "letter-to-school", "一、依本會組織章程第三十九條第一項規定辦理。", "一、請相關單位儘速辦理。"),
+    ("D710", "notice", "依據：", "聯絡：0912345678\n\n依據："),
+    ("D712", "letter-decision", "四、不服本決定者，得依評議程序法第三條第一項規定，自收受本函之翌日起三十日內，以書面向本會評議委員會聲請評議。", "四、本案業已確定。"),
+    ("D713", "judgment-annul", "活動經費補助辦法第十二條第一項第三款", "活動經費補助辦法第九十九條第一項第三款"),
+    ("J801", "judgment-annul", "## 事實", "## 經過"),
+    ("J802", "judgment-annul", "一、原決定撤銷。", "一、因為違反規定，原決定撤銷。"),
+    ("J803", "judgment-annul", "聲請有理由。因聲請人", "聲請無理由，應予駁回。因聲請人"),
+    ("J806", "judgment-annul", "一、聲請人為「系際辯論賽」之申請人", "一、聲請人申訴遭性騷擾，為「系際辯論賽」之申請人"),
+    ("J807", "judgment-annul", "一、原決定撤銷。", "一、相對人應繳納罰款五百元。"),
+    ("C505", "judgment-annul", "一、原決定撤銷。", "一、相對人應公開道歉。"),
+    ("J808", "judgment-annul", "評議委員總額七人，出席六人，同意六人。", ""),
+])
+def test_document_rules(code, name, old, new):
+    text = (ROOT / f"documents/{name}.md").read_text(encoding="utf-8")
+    laws = {short_name(x.title): x for x in (parse(f.read_text(encoding="utf-8")) for f in (ROOT / "templates").glob("*.md"))}
+    assert old in text
+    assert code not in dcodes(text, laws)
+    assert code in dcodes(text.replace(old, new, 1), laws)
+
+
+def test_document_scaffold_and_export(tmp_path):
+    assert cli.main(["new", "judgment", "--school", "國立範例大學", "--out", str(tmp_path)]) == 0
+    src = tmp_path / "judgment-annul.md"
+    assert "{{" not in src.read_text(encoding="utf-8")
+    pytest.importorskip("docx")
+    for ext in ("txt", "html", "docx"):
+        assert cli.main(["export", str(src), "-o", str(tmp_path / f"j.{ext}")]) == 0
+    src.write_text(src.read_text(encoding="utf-8").replace("一、原決定撤銷。", "一、相對人應公開道歉。"), encoding="utf-8")
+    assert cli.main(["export", str(src), "-o", str(tmp_path / "bad.docx")]) == 2
+    assert not (tmp_path / "bad.docx").exists()
+
+
+def test_bundled_doclint_runs_standalone():
+    d = ROOT / "skills/tw-sa-judgment"
+    r = subprocess.run([sys.executable, str(d / "scripts/doclint.py"), str(d / "assets/judgment-annul.md")], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_document_rules_are_documented():
+    doc = (ROOT / "docs/rules.md").read_text(encoding="utf-8")
+    assert all(f"| {c} |" in doc for c in doclint.RULES)
+    gate = (ROOT / "shared/constitutional-gate.md").read_text(encoding="utf-8")
+    assert all(c in gate for c in CONSTITUTION)
+
+
+LEGIT = """候選人不得於投票日從事競選活動。
+選舉委員會應審查候選人登記表及政見稿字數。
+任一性別委員不得少於委員總數三分之一。
+身心障礙學生參加活動者，活動部應提供無障礙設施。
+外國學生得以英文提出申請書。
+會員不得冒用他人名義投票或連署。
+以本會名義發布新聞稿者，應經會長同意。
+活動部得查驗借用人之學生證。
+器材毀損者，自保證金扣除賠償費用。
+撤回聲請後，不得就同一事件再行聲請。
+檢舉人之姓名及聯絡方式應予保密。
+會長應於就職時宣誓遵守組織章程。
+本會應尊重會員參加宗教活動之自由。
+會議之錄影檔案應永久保存。
+受停權處分者，於停權期間不得擔任本會幹部。
+申請人不服決定者，得向學校學生申訴評議委員會提起申訴。
+學生議會議長出缺時，停止其主持會議之職權。
+社團經費由社團自行保管，本會不得扣留。
+會費不得用於政治活動。
+本會各機關不得以本會名義從事政治活動。""".splitlines()
+
+VIOLATIONS = """僑生及外籍生不具會長候選人資格。
+非本國籍學生不得參選。
+會刊內容出版前須送學務處審核。
+社群貼文須先交由公關部核准始得發布。
+會員不得公開發表對本會不利之言論。
+嚴禁學生於校內從事政治活動。
+禁止會員組織未經核准之團體。
+違規者應於社群平臺公開致歉。
+違規者應寫悔過書一千字。
+欠繳會費同學名單將張貼於公布欄。
+評議結果為終局決定，當事人不得再有異議。
+當事人應簽署放棄法律追訴權之切結書。
+未繳會費者無投票權。
+系學會幹部每人得投兩票。
+同社社員違規，全體社員一併處分。
+經開除會籍者，終身不得回復。
+情況緊急時，會長得不受本章程限制逕行處理。
+學生議會得以決議推翻評議決定。
+學生證由活動部扣留至器材歸還為止。
+活動部得要求會員提供 LINE 對話紀錄。
+具特定政黨黨員身分者不得登記為候選人。""".splitlines()
+
+
+@pytest.mark.parametrize("text", LEGIT)
+def test_common_legitimate_clauses_pass(text):
+    assert not constitution_hits(text)
+
+
+@pytest.mark.parametrize("text", VIOLATIONS)
+def test_common_violations_are_caught(text):
+    assert constitution_hits(text)
+
+
+def test_single_version_everywhere():
+    from lawkit import __version__
+    assert __version__ == "0.1.0"
+    assert f'version = "{__version__}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"] == __version__
+    for p in (ROOT / "skills").glob("*/SKILL.md"):
+        assert f'version: "{__version__}"' in p.read_text(encoding="utf-8")
+    assert re.findall(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M) == [__version__]

@@ -6,7 +6,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import __version__, export, lawcompare, lawlint, prompt, scaffold
+from . import __version__, doclint, export, lawcompare, lawlint, prompt, scaffold
 
 TARGETS = {
     "claude": ".claude/skills",
@@ -38,22 +38,30 @@ def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["lint"]:
         return lawlint.main(argv[1:])
+    if argv[:1] == ["gate"]:
+        return lawlint.main(["--gate", "--corpus", *argv[1:]])
     if argv[:1] == ["compare"]:
         return lawcompare.main(argv[1:])
+    if argv[:1] == ["doc"]:
+        return doclint.main(argv[1:])
     ap = argparse.ArgumentParser(prog="lawkit", description="臺灣學生自治法規撰寫工具包")
     ap.add_argument("--version", action="version", version=__version__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("lint", help="檢核條文（引用、灰色地帶、用字、合法性、結構）", add_help=False)
+    sub.add_parser("gate", help="防違憲攔截：輸出合憲性檢核報告", add_help=False)
     sub.add_parser("compare", help="產生修正條文對照表", add_help=False)
-    p = sub.add_parser("new", help="由範本建立法規草案")
-    p.add_argument("kind", choices=["all", *scaffold.TEMPLATES], help="法規類型；all 為整套九部")
+    sub.add_parser("doc", help="檢核公文及裁判書", add_help=False)
+    p = sub.add_parser("new", help="由範本建立法規草案、公文或裁判書")
+    p.add_argument("kind", choices=["all", *scaffold.TEMPLATES, *scaffold.DOCUMENTS], help="類型；all 為整套九部法規")
     p.add_argument("--school", required=True, help="學校全銜，例如「國立範例大學」")
     p.add_argument("--level", default="university", choices=list(scaffold.LEVELS), help="學制：大學、專科、高級中等學校")
     p.add_argument("--fee", type=int, default=300, help="每學期會費（元），預設 300")
-    p.add_argument("--out", default="法規", help="輸出資料夾，預設「法規」")
-    p = sub.add_parser("export", help="輸出公布用版面（.txt、.html、.docx）")
+    p.add_argument("--out", help="輸出資料夾；預設法規為「法規」，公文及裁判書為「文書」")
+    p = sub.add_parser("export", help="輸出公布用版面（.txt、.html、.docx）；有攔截事項時拒絕輸出")
     p.add_argument("src")
     p.add_argument("-o", "--output", required=True)
+    p.add_argument("--charter", help="組織章程檔案；提供後一併檢查有無牴觸章程")
+    p.add_argument("--draft", action="store_true", help="有攔截事項仍輸出，但標題註明未通過合憲性檢核")
     p = sub.add_parser("prompt", help="輸出各 AI 平台可用的提示詞或 API 請求內容")
     p.add_argument("skill", nargs="?", help="技能名稱；省略時列出全部")
     p.add_argument("--format", default="text", choices=prompt.FORMATS)
@@ -65,10 +73,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--only", nargs="*", default=[], help="只安裝指定技能")
     ns = ap.parse_args(argv)
     if ns.cmd == "new":
-        made = scaffold.create(ns.kind, ns.school, ns.level, ns.fee, ns.out)
+        made = scaffold.create(ns.kind, ns.school, ns.level, ns.fee, ns.out or ("文書" if ns.kind in scaffold.DOCUMENTS else "法規"))
         print("已建立：\n" + "\n".join(f"  {f}" for f in made))
     elif ns.cmd == "export":
-        print(export.export(ns.src, ns.output))
+        code, msg = export.export(ns.src, ns.output, ns.charter, ns.draft)
+        print(msg, file=sys.stderr if code else sys.stdout)
+        return code
     elif ns.cmd == "prompt":
         print(prompt.render(ns.skill, ns.format, ns.request, ns.model) if ns.skill else "\n".join(prompt.available()))
     elif ns.cmd == "install":

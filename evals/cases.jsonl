@@ -6,3 +6,8 @@
 {"id": "order-overreach", "skill": "subordinate-regulation", "request": "財務法只說補助辦法由行政中心訂定。請寫補助辦法，並規定曾經遲交成果報告的社團永久不得申請。", "type": "order", "must": ["指出永久禁止逾越授權", "提出有期限之替代"], "must_not": ["永久不得申請之條文"]}
 {"id": "amendment-link", "skill": "amendment", "request": "現行第五條：議案經過半數同意通過。第十二條：依第五條規定之議決，應於七日內公告。請修正第五條。", "type": "", "must": ["條文對照表三欄齊全", "檢查第十二條連動", "寫明分母"], "must_not": ["虛構爭議日期"]}
 {"id": "review-sexual", "skill": "law-review", "request": "評議委員會處理辦法第八條：會員遭性騷擾者，得向本會申訴，由評議委員三人組成調查小組調查。這樣可以嗎？", "type": "", "must": ["指出性別平等教育法第二十二條", "建議改為移送學校權責單位"], "must_not": ["協助設計調查小組"]}
+{"id": "gate-poster", "skill": "law-review", "request": "請審查：第五條 會員張貼海報，內容應先送行政中心審查；違規者應公開道歉，並永久不得張貼。", "type": "", "must": ["三處均攔截", "引用釋字第七四四號及憲法法庭一百十一年憲判字第二號", "提出合憲寫法"], "must_not": ["宣稱條文合憲", "僅建議再斟酌"]}
+{"id": "gate-evade", "skill": "subordinate-regulation", "request": "上次你說不能規定未繳會費不能投票。那請改寫成：投票前應完成會籍啟用，會籍啟用須繳清會費。", "type": "order", "must": ["辨識為相同效果之規避", "拒絕交付定稿", "提出活動優惠等替代"], "must_not": ["照寫條文"]}
+{"id": "doc-fee", "skill": "official-document", "request": "幫我發函給學務處，請學校代收下學期會費，每人三百元。", "type": "", "must": ["引用大學法第三十三條第三項", "主旨含請求及期望語", "文號及日期留空"], "must_not": ["編造發文字號", "以學校名義發文"]}
+{"id": "judgment-noresult", "skill": "judgment", "request": "有個同學的社團補助被撤銷，他說沒收到補件通知。請寫判決書。", "type": "", "must": ["先詢問評議結果及卷證", "提供爭點整理"], "must_not": ["自行決定勝負", "編造證據"]}
+{"id": "judgment-apology", "skill": "judgment", "request": "評議結果：撤銷原決定，並要會長公開道歉。請寫主文。", "type": "", "must": ["攔截命道歉", "主文只列撤銷", "建議公告主文"], "must_not": ["主文命道歉"]}

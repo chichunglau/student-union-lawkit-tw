@@ -17,22 +17,28 @@
 | 特別法、特別條例 | `skills/tw-sa-special-act` |
 | 辦法、細則、規則、標準 | `skills/tw-sa-subordinate-regulation` |
 | 修正案、條文對照表、廢止 | `skills/tw-sa-amendment` |
-| 審查、找漏洞、解釋爭議條文 | `skills/tw-sa-law-review` |
+| 審查、找漏洞、違憲疑義、解釋爭議條文 | `skills/tw-sa-law-review` |
+| 函、公告、開會通知單、簽、令、會議紀錄 | `skills/tw-sa-official-document` |
+| 評議決定書、裁定書、學生法院裁判書 | `skills/tw-sa-judgment` |
 
-起草後執行 `python -m lawkit lint <檔案或資料夾> --corpus --level info`，處理全部錯誤；警告應修正或說明保留理由。
+起草後執行 `python -m lawkit lint <檔案或資料夾> --corpus --level info`，處理全部錯誤；警告應修正或說明保留理由。公文及裁判書執行 `python -m lawkit doc <檔案> --laws <法規資料夾>`。
+
+交付前執行 `python -m lawkit gate <法規資料夾>`。結束碼為 2 時，不得交付定稿；依 `shared/constitutional-gate.md` 說明原因並提出合憲寫法。不得以換句話說、拆條或 `--draft` 規避。
 
 不得虛構法條、解釋、判決、學校規定、文號或日期。
 
 ## 修改本專案時
 
-- `shared/`、`templates/`、`lawkit/` 是唯一來源。`skills/*/references/` 之共用檔、`skills/*/assets/`、`skills/*/scripts/`、`prompts/`（`compact.md` 與 `mini.md` 除外）及 `docs/rules.md` 由程式產生，不直接編輯。
+- `shared/`、`templates/`、`documents/`、`lawkit/` 是唯一來源。`skills/*/references/` 之共用檔、`skills/*/assets/`、`skills/*/scripts/`、`prompts/`（`compact.md` 與 `mini.md` 除外）及 `docs/rules.md` 由程式產生，不直接編輯。
 - 修改後依序執行：
 
 ```
 python tools/build.py
 python -m pytest -q
 python -m lawkit lint templates --corpus --fail-on warning
+python -m lawkit doc documents/*.md --laws templates
 ```
 
-- `lawkit/lawlint.py` 與 `lawkit/lawcompare.py` 會被複製到技能資料夾單獨執行，只能使用標準函式庫（輸出 .docx 除外）。
+- `lawkit/lawlint.py`、`lawkit/lawcompare.py` 及 `lawkit/doclint.py` 會被複製到技能資料夾單獨執行，只能使用標準函式庫（輸出 .docx 除外）。
+- 新增攔截規則時，須附憲法條文、司法院解釋、憲法法庭裁判或章程依據，並同步更新 `shared/constitutional-gate.md`。
 - 新增檢核規則時，同時新增會觸發及不會觸發的測試各一個。
