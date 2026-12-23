@@ -80,6 +80,9 @@ CASES = [
     ("L312", "會員得以書面申請退會。", "會員得以書面申請退還會費。"),
     ("L312", "學生申請加入本會後，取得會員資格。", "具有本校學籍之學生，為本會當然會員。"),
     ("L313", "本校大學部日間部學生為本會會員。", "本校各學制具有學籍之學生，為本會當然會員。"),
+    ("L313", "本會會員，以本校日間部學生為限。", "大學部學生參加會員大會者，應攜帶學生證。"),
+    ("L313", "本校日間研究所、學院部、專科部在學學生，均為本會之當然會員。", "本校日間部、進修部及研究所學生，均為本會會員。"),
+    ("L313", "研究生不屬本會會員。", "研究生為議員候選人者，以研究所為選舉區。"),
     ("L314", "本法未規定者，準用公職人員選舉罷免法。", "本法未規定者，準用內政部訂定之會議規範。"),
     ("L314", "會長出缺之處理，依憲政慣例辦理。", "會長出缺之處理，依組織章程第十五條規定辦理。"),
     ("L315", "候選人前一學期操行成績應達八十分以上。", "候選人應已於本校完成一學期以上之修業。"),
@@ -559,10 +562,12 @@ def test_single_version_everywhere():
 
 
 # ---- 體制選項 ----
-VARIANTS = [s for s in system.SYSTEMS if s != "presidential"]
+VARIANTS = [*(s for s in system.SYSTEMS if s != "presidential"), system.DIVISION]
 
 
 def _make(sysname, level, path):
+    if sysname == system.DIVISION:
+        return scaffold.create("all", "國立範例大學", level, 300, str(path), "federal", None, ["日間部", "進修部", "研究所"])
     campuses = ["甲校區", "乙校區", "丙校區"] if sysname == "federal" else []
     return scaffold.create("all", "國立範例大學", level, 300, str(path), sysname, campuses)
 
@@ -573,7 +578,7 @@ def test_system_set_is_clean(sysname, level, tmp_path):
     files = _make(sysname, level, tmp_path)
     folders = sorted({f.parent for f in files})
     union = [f for f in files if f.name == system.UNION_OUT]
-    assert len(files) == (52 if sysname == "federal" else 17)
+    assert len(files) == (52 if sysname.startswith("federal") else 17)
     for folder in folders:
         laws = [parse(f.read_text(encoding="utf-8"), str(f)) for f in dict.fromkeys([*(f for f in files if f.parent == folder), *union])]
         corpus = {short_name(l.title): l for l in laws}
@@ -597,6 +602,7 @@ def test_system_keeps_article_numbers(sysname):
     ("two-branch", ["評議委員會", "主任委員自"]),
     ("assembly", ["評議委員會", "評議委員", "行政中心", "行政會議", "學生議會", "議員"]),
     ("federal", ["本會", "每一校區"]),
+    ("federal-division", ["本會", "每一校區", "所屬校區", "{{校區}}"]),
 ])
 def test_system_leaves_no_old_names(sysname, gone):
     for key in scaffold.TEMPLATES:
@@ -663,6 +669,9 @@ def test_overlay_sections_are_all_used():
     ["--system", "federal", "--campus", "甲校區", "甲校區"],
     ["--system", "federal", "--campus", "../甲", "乙校區"],
     ["--system", "two-branch", "--campus", "甲校區", "乙校區"],
+    ["--system", "federal", "--division", "日間部"],
+    ["--system", "federal", "--division", "日間部", "進修部", "--campus", "甲校區", "乙校區"],
+    ["--system", "presidential", "--division", "日間部", "進修部"],
 ])
 def test_campus_arguments_are_checked(args, tmp_path):
     with pytest.raises(SystemExit):
@@ -957,7 +966,7 @@ def _plain_text(o):
 
 def test_every_block_has_at_least_two_remedies():
     blocks = {c for c, r in ALL_RULES.items() if r[0] == BLOCK}
-    assert set(remedy.REMEDIES) == blocks
+    assert set(remedy.REMEDIES) == blocks | {"L313", "L319"}
     for code in blocks:
         opts = remedy.options(code)
         assert 2 <= len(opts) <= len(remedy.MARKS), code
@@ -1061,3 +1070,84 @@ def test_disguised_lifetime_types_are_anonymous():
     assert "變相終身" in body and body.count("\n| ") >= 15
     assert not re.search(r"[\u4e00-\u9fff]{2,8}(?:大學|科大|學院|專校)(?!修業|法|生)", body.replace("學生會", ""))
     assert "二年，兩次選舉都會錯過" in body
+
+
+# ---- 會員範圍 ----
+def _charter_of(title, *arts):
+    body = "\n\n".join(f"### 第{int2cn(i)}條（要旨）\n\n{x}" for i, x in enumerate(["本章程依大學法第三十三條第二項規定制定之。", *arts, "本章程自公布日施行。"], 1))
+    return parse(f"# {title}\n\n{body}\n")
+
+
+def _scope_codes(*laws):
+    corpus = {short_name(x.title): x for x in laws}
+    return [(short_name(x.title), f.code, f.message) for x in laws for f in Linter(x, corpus).run() if f.code in ("L313", "L319")]
+
+
+def test_membership_claim_and_voters_must_match():
+    """會員、代表及選舉人三處之範圍；條文依常見寫法改寫。"""
+    day = "凡於本校註冊之大學部在學日間部學生，均為本會當然之會員。"
+    got = _scope_codes(_charter_of("測試大學學生會組織規程", "本會為本校唯一代表大學部全體在學學生之學生自治團體。", day),
+                       parse("# 測試大學學生會選舉罷免法\n\n### 第一條（依據）\n\n本法依組織規程第三條規定制定之。\n\n### 第二條（選舉人）\n\n凡本校日間部在籍學生，包含延修生，均為有選舉權之選舉人。\n\n### 第三條（施行日期）\n\n本法自公布日施行。\n"))
+    assert [c for _, c, _ in got] == ["L319", "L313", "L319"] and "選舉人範圍" in got[2][2]
+    assert "L319" in {c for _, c, _ in _scope_codes(_charter_of("測試大學學生會組織章程", "本會受全校學生之付託，為學生最高之自治組織。", "本校日間部全體學生為當然會員。"))}
+    assert "L319" in {c for _, c, _ in _scope_codes(_charter_of("測試大學學生會組織章程", "本會為本校日間部學生最高自治組織。", "凡具備本校各學制正式學籍之在學學生，均為本會當然會員。"))}
+
+
+@pytest.mark.parametrize("title,arts", [
+    ("測試大學日間部學生會組織章程", ("本會為本校日間部學生最高之自治組織。", "具有本校日間部學籍之學生，為本會會員。")),
+    ("測試大學進修部學生會組織章程", ("本會代表本校進修部全體學生。", "凡本校進修部學生，均為本會當然會員。")),
+    ("測試大學研究生協會章程", ("本會為本校研究生最高自治組織。", "本校研究生為本會會員。")),
+    ("測試大學學生會組織章程", ("本會為本校全體學生之最高自治組織。", "具有本校學籍之學生，為本會當然會員。")),
+    ("測試大學學生會進修部分會組織章程", ("本分會處理進修部學生之事務。", "本校進修部學生，為本分會當然會員。")),
+])
+def test_consistent_scopes_are_not_flagged(title, arts):
+    assert not _scope_codes(_charter_of(title, *arts))
+
+
+def test_scope_warning_offers_options_in_gate(tmp_path, capsys):
+    f = tmp_path / "c.md"
+    f.write_text("# 測試大學學生會組織章程\n\n### 第一條（依據）\n\n本章程依大學法第三十三條第二項規定制定之。\n\n### 第二條（會員）\n\n本會會員，以本校日間部學生為限。\n\n### 第三條（施行日期）\n\n本章程自公布日施行。\n", encoding="utf-8")
+    assert cli.main(["gate", str(f)]) == 0  # 警告不攔截
+    out = capsys.readouterr().out
+    assert "未發現應攔截事項" in out and "納入全校學生" in out and "總會加學制分會" in out and "維持特定學制" in out
+
+
+def test_named_division_charter_from_the_guide_is_consistent():
+    """決策點第十一項寫法二代入底稿後，不得再出現範圍疑義。"""
+    guide = (ROOT / "skills/tw-sa-charter/references/charter-decisions.md").read_text(encoding="utf-8")
+    part = guide[guide.index("**寫法二"):guide.index("採寫法二者")]
+    q = [x[2:] for x in part.splitlines() if x.startswith("> ")]
+    text = scaffold.system_text("charter", "presidential").replace("{{學校全銜}}學生會組織章程", "{{學校全銜}}日間部學生會組織章程", 1)
+    old1 = "本會定名為{{學校全銜}}學生會，為由{{學校全銜}}（以下簡稱本校）全校學生選舉產生之學生自治組織。"
+    old2 = "具有本校學籍之學生，為本會當然會員。"
+    old3 = "前項學生代表之產生方式，以學生代表產生法定之。"
+    assert len(q) == 4 and all(text.count(o) == 1 for o in (old1, old2, old3))
+    text = text.replace(old1, q[0]).replace(old2, q[1]).replace(old3, old3 + "\n\n" + q[2] + "\n\n" + q[3])
+    law = parse(text)
+    assert law.kind == "charter"
+    assert not [f for f in Linter(law).run() if f.severity != "提示" and f.code != "R007"]
+
+
+def test_division_union_covers_every_student():
+    a = {x.num: x for x in parse(scaffold.union_text(system.DIVISION)).articles}
+    body = a[8].body()
+    for want in ("以屬於一個分會為限", "屬於第三條第一項第一款所列分會", "同時具有二個以上學籍", "視為已向變更後之分會繳納"):
+        assert want in body
+    assert "夜間授課時段" in a[24].body() and "分屬不同分會" in a[12].body()
+    text = scaffold.union_text(system.DIVISION)
+    assert re.findall(r".{4}校區", text) == ["身心障礙、校區"[-6:]]
+    assert len(a) == len(parse(scaffold.union_text()).articles) == 32
+    vote = next(x for x in parse(scaffold.system_text("election", system.DIVISION)).articles if x.num == 20)
+    assert "授課時段" in vote.body()
+
+
+def test_membership_example_numbers():
+    """第二十項之名額分配：總章程第七條第三項，八名扣除會長一人。"""
+    size = {"日間部": 5500, "研究所": 1500, "進修部": 1000}
+    seats = {k: max(1, 7 * v // sum(size.values())) for k, v in size.items()}
+    for k in sorted(size, key=size.get, reverse=True)[:7 - sum(seats.values())]:
+        seats[k] += 1
+    assert seats == {"日間部": 5, "研究所": 1, "進修部": 1}
+    body = CONTESTED[CONTESTED.index("### 20　"):CONTESTED.index("### 21　")]
+    assert "日間部五人、研究所一人、進修部一人" in body and "2,500 人" in body
+    assert not re.search(r"[\u4e00-\u9fff]{2,8}(?:大學|科大|學院)(?!法|部|生)", body.replace("日間大學部", "").replace("學生會", ""))

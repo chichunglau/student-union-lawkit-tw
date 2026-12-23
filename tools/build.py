@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from lawkit import doclint, remedy  # noqa: E402
 from lawkit.lawlint import RULES, rules_md  # noqa: E402
-from lawkit.scaffold import TEMPLATES, system_text  # noqa: E402
-from lawkit.system import SYSTEMS, UNION, UNION_OUT  # noqa: E402
+from lawkit.scaffold import TEMPLATES, system_text, union_text  # noqa: E402
+from lawkit.system import DIVISION, DIVISION_FILE, SYSTEMS, UNION, UNION_OUT  # noqa: E402
 
 SHARED = ["workflow.md", "clarity.md", "constitutional-gate.md", "wording.md", "format.md", "legal-boundaries.md"]
 # 公文及裁判書不使用條文體例，只附需要的準則
@@ -25,7 +25,7 @@ SHARED_FOR = {k: ["constitutional-gate.md", "wording.md", "legal-boundaries.md"]
 # 只供部分技能使用的共用文件
 EXTRA = {"tw-sa-charter": ["governance-models.md", "contested-clauses.md"], "tw-sa-law-planner": ["governance-models.md", "contested-clauses.md", "governance-scenarios.md"],
          "tw-sa-organization-act": ["governance-scenarios.md"], "tw-sa-law-review": ["contested-clauses.md", "governance-scenarios.md"]}
-VARIANTS = {k: f for k, (_, _, f) in SYSTEMS.items() if f}
+VARIANTS = {**{k: f for k, (_, _, f) in SYSTEMS.items() if f}, DIVISION: DIVISION_FILE}
 ASSETS = {
     "tw-sa-charter": ["01-charter.md"],
     "tw-sa-legislation-standards": ["02-legislation-standards.md", "12-information-privacy-act.md", "13-handover-act.md", "17-violation-act.md"],
@@ -97,6 +97,9 @@ def outputs() -> dict[Path, str]:
         out[charter_assets / overlay] = read(ROOT / "systems" / overlay)
     out[ROOT / "systems" / "federal" / UNION_OUT] = union
     out[charter_assets / UNION] = union
+    union2 = union_text(DIVISION).replace("{{分會清單}}", "一、{{學制別}}分會。\n\n二、{{另一學制}}分會。")
+    out[ROOT / "systems" / DIVISION / UNION_OUT] = union2
+    out[charter_assets / f"{DIVISION}-union.md"] = union2
     for d in skills():
         for s in SHARED_FOR.get(d.name, SHARED) + EXTRA.get(d.name, []):
             out[d / "references" / s] = read(ROOT / "shared" / s)

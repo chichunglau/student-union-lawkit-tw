@@ -25,8 +25,9 @@ metadata:
 1. 校名、學制、會員人數、各學院（科、年級）人數。
 2. 學校組織規程或設置辦法的要求：送哪個單位；核定或備查。
 3. 體制：七選一，預設三權總統制。使用者未指定者，依 `references/governance-models.md` 第二節之情形建議一種，並說明利弊及所需人數，由使用者決定。
-4. 會費：是否收取、義務繳納或自由繳納。
-5. 現行章程全文；沒有就說明是首次制定。
+4. 會員範圍：本校有哪些學制（日間、進修、研究所、在職專班、專科部）？每一學制有沒有自己的學生會？對外由哪一個代表全校？依 `references/charter-decisions.md` 第十一項決定。
+5. 會費：是否收取、義務繳納或自由繳納。
+6. 現行章程全文；沒有就說明是首次制定。
 
 ## 起草
 
@@ -40,6 +41,7 @@ metadata:
 | D 混合制 | `assets/systems/hybrid-charter.md` | `assets/systems/hybrid.md` |
 | E 理監事制 | `assets/systems/assembly-charter.md` | `assets/systems/assembly.md` |
 | F 多校區聯邦制 | `assets/systems/federal-union.md`（總章程）及 `assets/systems/federal-charter.md`（各分會） | `assets/systems/federal.md` |
+| F-2 多學制聯邦制（依日間部、進修部、研究所設分會） | `assets/systems/federal-division-union.md`（總章程）及 `assets/systems/federal-division-charter.md`（各分會） | `assets/systems/federal.md`，再套用 `assets/systems/federal-division.md` |
 | G 半總統制 | `assets/systems/semi-presidential-charter.md` | `assets/systems/semi-presidential.md` |
 
 各體制之組織章程均為四十二條，條次相同，並與本工具包其他範本互相引用；增刪條文後，必須重新檢查引用。不得混用不同體制之條文；選用 B 至 G 時，應告知使用者其他法規也須依連動修正調整。
@@ -81,6 +83,8 @@ metadata:
 - D：議會不處理人事同意案；會長一再提名同一人。
 - E：理事或監事未足額；監事查核過的帳目成為爭議標的。
 - F：某一校區的代表集體缺席；分會不撥付分擔款；某一校區遲不表決總章程修正案。
+- F-2：未列入的學制歸誰；同時有兩個學籍的人投幾票；學期中由日間部轉進修部，會費會不會收兩次；進修部學生晚上才到校，能不能投票。
+- 會員只限特定學制者：研究生有沒有人代表；兩個學生會對同一議題意見相反時，誰對外代表全校。
 - G：議會一再否決執行長人選；會長與執行長對同一事項各自下令；財務長拒絕付款而會長堅持；會長參選期間選舉委員出缺。
 
 門檻、解散、不信任、覆議、罷免及選務隸屬等爭議設計，先看 `references/contested-clauses.md` 的推演，再決定採用哪一種。

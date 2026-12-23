@@ -61,7 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--fee", type=int, default=300, help="每學期會費（元），預設 300")
     p.add_argument("--system", default="presidential", choices=list(system.SYSTEMS), metavar="體制",
                    help="權力架構：" + "、".join(f"{k}（{a} {n}）" for k, (a, n, _) in system.SYSTEMS.items()) + "；預設 presidential")
-    p.add_argument("--campus", nargs="+", default=[], metavar="校區", help="多校區聯邦制之校區名稱，二個以上")
+    p.add_argument("--campus", nargs="+", default=[], metavar="校區", help="聯邦制依校區設分會：校區名稱，二個以上")
+    p.add_argument("--division", nargs="+", default=[], metavar="學制", help="聯邦制依學制設分會：學制名稱，二個以上，例如 日間部 進修部 研究所；未列之學制歸第一個分會")
     p.add_argument("--out", help="輸出資料夾；預設法規為「法規」，公文及裁判書為「文書」")
     p = sub.add_parser("export", help="輸出公布用版面（.txt、.html、.docx）；有攔截事項時拒絕輸出")
     p.add_argument("src")
@@ -80,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     ns = ap.parse_args(argv)
     if ns.cmd == "new":
         made = scaffold.create(ns.kind, ns.school, ns.level, ns.fee, ns.out or ("文書" if ns.kind in scaffold.DOCUMENTS else "法規"),
-                               ns.system, ns.campus)
+                               ns.system, ns.campus, ns.division)
         print("已建立：\n" + "\n".join(f"  {f}" for f in made))
     elif ns.cmd == "export":
         code, msg = export.export(ns.src, ns.output, ns.charter, ns.draft)

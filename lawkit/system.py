@@ -18,6 +18,8 @@ SYSTEMS = {
 }
 UNION = "federal-union.md"  # 聯邦制之總章程，為完整法規而非替換檔
 UNION_OUT = "00-union-charter.md"
+DIVISION = "federal-division"  # 聯邦制之學制版：先套用 federal.md，再套用本檔
+DIVISION_FILE = "federal-division.md"
 
 NAMES = {
     "組織章程": "charter",
@@ -39,6 +41,8 @@ NAMES = {
     "違規行為處理法": "violation",
 }
 
+_KEYS = {**NAMES, "總章程": "union"}  # 總章程為獨立文件，不列入各體制共通之法規
+
 _NUM = r"[一二三四五六七八九十百]+"
 _ART = re.compile(rf"^### (第{_NUM}條)（.+?）[ \t]*$", re.M)
 _CHAP = re.compile(rf"^#{{2,3}} (第{_NUM}章) .+$", re.M)
@@ -55,15 +59,15 @@ class Overlay:
             head = head.strip()
             if head == "用詞替換":
                 self._table(body)
-            elif head in NAMES:
-                self._law(NAMES[head], body)
+            elif head in _KEYS:
+                self._law(_KEYS[head], body)
 
     def _table(self, body: str) -> None:
         for line in body.splitlines():
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             if len(cells) != 3 or cells[0] in ("適用法規", "") or set(cells[0]) <= {"-", ":"}:
                 continue
-            scope = list(NAMES.values()) if cells[0] == "全部" else [NAMES[n] for n in cells[0].split("、")]
+            scope = list(NAMES.values()) if cells[0] == "全部" else [_KEYS[n] for n in cells[0].split("、")]
             self.words.append((scope, cells[1], cells[2]))
 
     def _law(self, key: str, body: str) -> None:

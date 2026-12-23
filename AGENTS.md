@@ -21,7 +21,7 @@
 | 函、公告、開會通知單、簽、令、會議紀錄 | `skills/tw-sa-official-document` |
 | 評議決定書、裁定書、學生法院裁判書 | `skills/tw-sa-judgment` |
 
-撰寫章程或整套法規前，先依 `shared/governance-models.md` 確認體制。A 三權總統制之範本在 `templates/`，其他體制在 `systems/<體制>/`；不同體制之條文不得混用。
+撰寫章程或整套法規前，先依 `shared/governance-models.md` 確認體制。A 三權總統制之範本在 `templates/`，其他體制在 `systems/<體制>/`；不同體制之條文不得混用。撰寫章程前，並先確認本校有哪些學制、各學制（含研究生）有沒有自己的學生會，依 `shared/contested-clauses.md` 第二十項決定會員範圍。
 
 使用者對某一條款有爭執，或要在兩種設計間選擇時，依 `shared/contested-clauses.md` 之方法推演：代入人數及日期，並假設義務人不配合。日期以 `python -m lawkit deadline` 計算。
 

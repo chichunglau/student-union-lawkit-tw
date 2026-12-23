@@ -8,7 +8,7 @@
 
 - **十二個 AI 撰寫技能**：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案、審查、整體規劃，以及公文、裁判書。
 - **十七部互相引用的範本法規**：共三百八十二條，可直接改成貴校版本。
-- **七種體制任選**：三權、兩權、內閣、混合、理監事、多校區聯邦、半總統，各有整套範本，並說明利弊。
+- **七種體制任選**：三權、兩權、內閣、混合、理監事、聯邦（依校區或依學制設分會）、半總統，各有整套範本，並說明利弊。
 - **爭議條款推演**：二十八個常見爭議代入實際人數及日期走一遍，說明兩邊的理由及建議寫法。
 - **治理問題推演**：二十八個情境，從敗選拒絕交接、職場霸凌、回扣及款項短少，到活動受傷、聲明寫錯、記者來電、贊助及複合事件，說明誰在什麼時候做什麼；財務部分附五件不具名的近年案例。
 - **十一份公文及裁判書範本**：函、公告、開會通知單、簽、令、會議紀錄、評議決定書、裁定書。
@@ -68,6 +68,9 @@ python -m lawkit new all --school 國立範例大學 --level university --fee 30
 # 選擇其他體制，例如兩權制加臨時評議；多校區須指定校區名稱
 python -m lawkit new all --school 國立範例大學 --system two-branch --out 法規
 python -m lawkit new all --school 國立範例大學 --system federal --campus 甲校區 乙校區 --out 法規
+
+# 日間部、進修部、研究所各設分會，由總會對外代表；沒有列到的學制歸第一個分會
+python -m lawkit new all --school 國立範例大學 --system federal --division 日間部 進修部 研究所 --out 法規
 
 # 檢核，並檢查各法規互相引用是否正確
 python -m lawkit lint 法規 --corpus
@@ -136,6 +139,7 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 | D 混合制 | 同 A，部會首長須經議會同意 | 個別部會也能究責 | 人事同意可能成為籌碼 | [hybrid](systems/hybrid) |
 | E 理監事制 | 理事會、會員代表大會、監事會 | 不由一人獨斷，代表較易產生 | 合議較慢，責任分散 | [assembly](systems/assembly) |
 | F 多校區聯邦制 | 總會加各校區分會 | 小校區不被淹沒 | 職位最多，全校決議較慢 | [federal](systems/federal) |
+| F-2 多學制聯邦制 | 總會加日間部、進修部、研究所等學制分會 | 各學制自主，對外仍只有一個學生會 | 同上，另須處理學制歸屬及轉換 | [federal-division](systems/federal-division) |
 | G 半總統制 | 直選會長掌管財務處等直屬機關；會長提名、議會同意的執行長領導內閣；選舉委員會獨立 | 管帳與花錢分開；可只換執行長 | 權限容易重疊，職位多 | [semi-presidential](systems/semi-presidential) |
 
 全國採用情形、各校實例、所需人數及法規界限，見[體制選項說明](shared/governance-models.md)。只用聊天視窗者，選定後將該資料夾的 `01-charter.md` 連同 [`prompts/charter.md`](prompts/charter.md) 一起提供給 AI。

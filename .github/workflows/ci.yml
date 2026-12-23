@@ -31,7 +31,7 @@ jobs:
       - name: 檢核各體制之整套範本
         shell: bash
         run: |
-          for s in two-branch cabinet hybrid assembly federal semi-presidential; do
+          for s in two-branch cabinet hybrid assembly federal federal-division semi-presidential; do
             python -m lawkit lint systems/$s --corpus --fail-on warning
             python -m lawkit gate systems/$s
           done

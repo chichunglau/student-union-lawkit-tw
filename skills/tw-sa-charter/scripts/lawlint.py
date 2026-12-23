@@ -182,7 +182,7 @@ def normalize(line: str) -> str:
 
 def guess_kind(title: str) -> str:
     t = title
-    if re.search(r"章程$", t):
+    if re.search(r"章程$|學生(?:自治)?會組織規程$", t):
         return "charter"
     if re.search(r"(法規|規章)?標準(法|條例|規則)$", t) and "法規" in t or t.endswith("規章標準法"):
         return "standards"
@@ -381,11 +381,12 @@ RULES: dict[str, tuple[str, str, str]] = {
     "L310": (WARN, "空白授權", "「另定之」應寫明由誰、以何種法規、就哪些事項定之。"),
     "L311": (WARN, "會長非由全校學生選舉", "大學法第三十三條第二項：學生會由全校學生選舉產生；大專校院學生會運作原則第五點以全校學生選舉產生之會長為代表。"),
     "L312": (BLOCK, "有限會員制", "大學法第三十三條第三項、專科學校法第四十二條及高級中等教育法第五十三條：學生為學生會當然會員，不以繳費或申請入會為要件。"),
-    "L313": (WARN, "會員範圍排除部分學制", "法律所稱學生未區分學制；研究生、進修部及延長修業年限學生具有學籍者，均為當然會員。"),
+    "L313": (WARN, "會員範圍排除部分學制", "法律所稱學生未區分學制；大專校院學生會運作原則第二點：學校對外僅有一個學生會。其他學制（含研究生）沒有自己的學生會時，將無人代表。"),
     "L314": (WARN, "概括準用國家法律或憲政慣例", "不能預見哪些條文會被帶入；國家法律修正時，本會規則亦隨之變動。"),
     "L315": (WARN, "以成績、操行或懲處限制任職資格", "成績及獎懲由學校決定，等於使學校得決定何人參選；高級中等學校依主管機關注意事項不得為之。"),
     "L317": (WARN, "以返還款項作為不追究之條件", "返還僅清償債務；是否成立犯罪由檢察機關及法院認定，學生會不能以內部約定免除。"),
     "L318": (WARN, "停止資格之期間過長或無上限", "大學修業四年、職務任期一年；停止二年以上，或停至履行義務為止而無上限者，容易形成變相終身。"),
+    "L319": (WARN, "會員、代表及選舉人之範圍不一致", "會員限特定學制，卻自稱代表全校，或選舉人範圍與會員不同者，會有人被代表而沒有選舉權，或有選舉權而不是會員。"),
     "L316": (WARN, "以本會名義辦理公益勸募", "公益勸募條例第五條：公益目的之勸募團體限於公立學校、行政法人、公益性社團法人及財團法人；為會務或活動籌款者不在此限。"),
     "C501": (BLOCK, "依身分為差別待遇", "憲法第七條平等權。"),
     "C502": (BLOCK, "言論事前審查", "憲法第十一條；釋字第七四四號：事前審查為言論自由之重大干預，原則上違憲。"),
@@ -688,9 +689,17 @@ _LIMITED = re.compile(  # 以繳費或申請作為會員資格要件；「繳費
     r"(?:繳(?:納|交|清)?[^，。；]{0,6}會費|繳費|申請(?:加入|入會)|登記入會|自願加入)[^。；]{0,10}(?:為|成為|取得|具有?)[^。；，]{0,6}會員(?!大會|代表|權|證)"
     r"|未(?:繳|申請|登記|入會)[^。；]{0,12}(?:非|不具|不為|喪失|視為放棄)[^。；，]{0,8}會員"
     r"|(?:得|可)[^。；]{0,8}(?:退會|退出本會)(?!費)")
-_PARTIAL = re.compile(
-    r"(?:大學部|日間部|學士班|日間學制)[^。；]{0,10}學生[^。；]{0,10}(?:為|均為|皆為)[^。；，]{0,8}會員"
-    r"|(?:研究生|進修部|延畢生|在職專班)[^。；]{0,12}(?:不為|非為|不屬|不具|非)[^。；，]{0,8}會員")
+# 學制用語；同一組視為同義
+_DIVISIONS = [("大學部", r"大學部|學士班|學院部|四技|二技"), ("專科部", r"專科部|五專部?|二專部?"), ("研究所", r"研究(?:生|所|部)|碩博?士班|博士班"),
+              ("在職專班", r"在職專班"), ("進修部", r"進修|夜間部|夜校"), ("日間部", r"日間|日校")]
+_MEMBER = re.compile(  # 會員資格之規定
+    r"(?:學生|學籍者|在學者|註冊者|註冊程序者)[^。；]{0,16}(?:為|具備|具有|得參加)[^。；，]{0,14}會員(?!大會|代表|權|證|投票)"
+    r"|會員[^。；，]{0,4}(?:為|，?以|限於|限)[^。；]{0,24}學生")
+_EXCLUDED = re.compile(r"(?:研究生|進修部|延畢生|在職專班)[^。；]{0,12}(?:不為|非為|不屬|不具|非)[^。；，]{0,8}會員")
+_CLAIM = re.compile(  # 自稱代表之範圍
+    r"代表[^。；，]{0,14}(?:全校|全體|所有)[^。；，]{0,8}學生(?!代表|會|議會)|(?:全校|全體)[^。；，]{0,6}學生[^。；，]{0,4}(?:之)?(?:付託|所託|選舉產生)"
+    r"|學生(?!議會|代表|法院)[^。；，]{0,6}最高[^。；，]{0,4}自治[^。；，]{0,4}(?:組織|團體)|學生自治組織[^。；，]{0,2}最高代表")
+_VOTER = re.compile(r"(?:學生|學籍者)[^。；]{0,16}(?:有選舉權|具有選舉權|享有選舉權|為選舉人|有投票權|具有投票權)|(?:凡|為)[^。；]{0,20}學生[^。；]{0,12}選舉人")
 _BLANKET = re.compile(
     r"(?:未規定|未盡|不足)[^。；]{0,8}(?:準用|適用|比照|依|參照)[^。；]{0,8}(?:中華民國憲法|憲法|憲政慣例|地方制度法|公職人員選舉罷免法|立法院[^。；]{0,8}法|行政程序法|行政訴訟法|民法|刑法)(?!第)"
     r"|(?:依|準用|比照|援用)[^。；，]{0,6}(?:國家|中央政府|立法院|行政院)?[^。；，]{0,4}憲政慣例")
@@ -724,6 +733,20 @@ def _sentence_before(text: str, pos: int) -> str:
 def _clause_before(text: str, pos: int) -> str:
     start = max((text.rfind(c, 0, pos) for c in "。；：，"), default=-1)
     return text[start + 1:pos]
+
+
+def _sentence(text: str, m: re.Match) -> str:
+    start = max((text.rfind(c, 0, m.start()) for c in "。；："), default=-1) + 1
+    ends = [i for i in (text.find(c, m.end()) for c in "。；") if i >= 0]
+    return text[start:min(ends) if ends else len(text)]
+
+
+def divisions(text: str) -> tuple[str, ...]:
+    """文句限定之學制；未限定，或日間（大學部）、進修及研究均已列入者，回傳空值，表示全校學生。"""
+    if re.search(r"各學制|不分學制|全部學制", text):
+        return ()
+    got = tuple(k for k, p in _DIVISIONS if re.search(p, text))
+    return () if {"進修部", "研究所"} <= set(got) and {"日間部", "大學部"} & set(got) else got
 
 
 def justified(text: str) -> bool:
@@ -999,6 +1022,7 @@ class Linter:
             for code, s0, e0, tip in constitution_hits(t, lead):
                 self.add(code, ln, a, t[max(0, s0 - 4):e0 + 8], f"依據：{RULES[code][2]}　改寫：{tip}")
         self._charter()
+        self._scope()
         self._due_process()
         for concept, names in SYNONYMS:
             found = []
@@ -1089,9 +1113,10 @@ class Linter:
         m = _LIMITED.search(t)
         if m and not re.search(r"仍|不影響|不因|不得|不以|不論|無論", _sentence_before(t, m.start()) + m.group(0)):
             self.add("L312", ln, a, m.group(0), "改寫為「具有本校學籍之學生，為本會當然會員」；差別待遇限於活動優惠等福利")
-        m = _PARTIAL.search(t)
-        if m:
-            self.add("L313", ln, a, m.group(0), "以學籍為唯一標準；各學制需求以保障名額或另設次級組織處理")
+        m = _MEMBER.search(t)
+        if (m and divisions(_sentence(t, m)) or _EXCLUDED.search(t)) and not self._declared_division():
+            hit = _EXCLUDED.search(t) or m
+            self.add("L313", ln, a, _sentence(t, hit), "先確認其他學制（含研究生）有無自己的學生會：沒有者，納入全部學籍；有者，改採總會加學制分會，或於名稱及代表範圍標明學制")
         m = _BLANKET.search(t)
         if m and "不適用" not in _sentence_before(t, m.start()) + t[m.start():m.end() + 30]:
             self.add("L314", ln, a, m.group(0), "把需要的內容寫進條文；確要準用者，指明法律名稱及條次")
@@ -1115,6 +1140,36 @@ class Linter:
         m = _OVERLONG.search(t)
         if m and re.search(r"資格|停權|候選|登記|參選|擔任", lead + t) and not re.search(r"最長|不得逾|未逾|為限|不得停止", t):
             self.add("L318", ln, a, m.group(0), "以一年為限；以履行義務為終期者，加註「最長一年」，並寫明分期返還或視為履行之條件")
+
+    def _declared_division(self) -> bool:
+        """名稱已標明學制、為分會，或另有總章程者，限定學制不列為問題。"""
+        return bool(re.search(r"(?:部|所|研究生|專班|學士班)學生(?:自治)?(?:會|聯合會)|研究生(?:協會|聯合會|學會)|分會|總章程", self.law.title)
+                    or "總章程" in self.full or any("總章程" in x.title for x in self.corpus.values()))
+
+    def _scope(self) -> None:
+        """會員、代表及選舉人之範圍是否一致；各校區分會不在此限。"""
+        if re.search(r"分會|總章程", self.law.title):
+            return
+        base = None
+        for law in [self.law, *(x for x in self.corpus.values() if x.kind == "charter")]:
+            for a, _, _, _, t, _ in segments(law):
+                m = _MEMBER.search(t)
+                if m and not a.deleted:
+                    base = divisions(_sentence(t, m))
+                    break
+            if base is not None:
+                break
+        if base is None:
+            return
+        name = lambda s: "全校學生" if not s else "".join(s) + "學生" if s == ("大學部", "日間部") else "、".join(s) + "學生"
+        for a, _, _, _, t, ln in segments(self.law):
+            m = _CLAIM.search(t)
+            claim = divisions(_clause_before(t, m.start()) + m.group(0)) if m else base
+            if claim != base and not re.search(r"不得|應載明|共同", _sentence(t, m)):
+                self.add("L319", ln, a, _sentence(t, m), f"會員為{name(base)}，此處代表範圍為{name(claim)}；兩處改為一致", "代表範圍與會員範圍不一致")
+            m = _VOTER.search(t)
+            if m and "會員" not in _sentence(t, m) and divisions(_sentence(t, m)) != base:
+                self.add("L319", ln, a, _sentence(t, m), f"會員為{name(base)}，此處選舉人為{name(divisions(_sentence(t, m)))}；選舉人改寫為「本會會員」", "選舉人範圍與會員範圍不一致")
 
     def _due_process(self) -> None:
         """不利處置之程序及救濟；章程由程序法補充，不在此檢查。"""
@@ -1230,7 +1285,7 @@ def render_text(law: Law, fs: list[Finding], hidden: int) -> str:
         out.append(f"  [{f.severity}] {f.code} 第 {f.line} 行 {f.article}：{f.message}")
         out.append(f"      原文：{f.excerpt}")
         out.append(f"      建議：{f.suggestion}")
-        if f.severity == BLOCK:
+        if f.code in remedy.REMEDIES:
             out.append(f"      方案：{remedy.brief(f.code, source_line(law, f))}")
     n = {s: sum(f.severity == s for f in fs) for s in (BLOCK, ERROR, WARN, INFO)}
     if n[BLOCK]:
@@ -1250,17 +1305,20 @@ GATE_NOTE = ("本報告以文字樣式比對，只能提示疑義，不能認定
              "本會法規有無牴觸章程，由本會評議機關決定。")
 
 
+MEMBERSHIP = ("L313", "L319")  # 會員範圍之疑義：僅警告，但與選舉權直接有關，一併列入報告
+
+
 def gate_md(results: list[tuple[Law, list[Finding]]], has_charter: bool) -> str:
     """防違憲攔截報告。"""
     out = ["# 合憲性檢核報告", ""]
     total = sum(1 for _, fs in results for f in fs if f.severity == BLOCK)
-    doubt = sum(1 for _, fs in results for f in fs if f.severity != BLOCK and f.code[0] == "C")
-    out += [f"**結果：{'攔截，不得輸出定稿' if total else '未發現應攔截事項'}**　攔截 {total} 項，其他合憲性疑義 {doubt} 項。", ""]
+    doubt = sum(1 for _, fs in results for f in fs if f.severity != BLOCK and (f.code[0] == "C" or f.code in MEMBERSHIP))
+    out += [f"**結果：{'攔截，不得輸出定稿' if total else '未發現應攔截事項'}**　攔截 {total} 項，其他疑義 {doubt} 項。", ""]
     if not has_charter:
         out += ["未提供組織章程，任期、員額及門檻有無牴觸章程，未經檢查。", ""]
     esc = lambda x: x.replace("|", "｜").replace("\n", " ")
     for law, fs in results:
-        rows = [f for f in fs if f.severity == BLOCK or f.code[0] == "C" or f.code in ("M902", "M903")]
+        rows = [f for f in fs if f.severity == BLOCK or f.code[0] == "C" or f.code in ("M902", "M903", *MEMBERSHIP)]
         out += [f"## {law.title}", ""]
         if not rows:
             out += ["未發現應攔截事項。", ""]
@@ -1271,7 +1329,7 @@ def gate_md(results: list[tuple[Law, list[Finding]]], has_charter: bool) -> str:
             can = "得" if f.code in JUSTIFIABLE else ("否" if RULES[f.code][0] == BLOCK else "不適用")
             out.append(f"| {f.severity} | {f.code} | {f.article} | {esc(f.excerpt)} | {esc(f.message)} | {esc(basis)} | {can} |")
         out.append("")
-        todo = {(f.line, f.code): (f.article, f.code, RULES[f.code][1], source_line(law, f)) for f in rows if f.severity == BLOCK}
+        todo = {(f.line, f.code): (f.article, f.code, RULES[f.code][1], source_line(law, f)) for f in rows if f.code in remedy.REMEDIES}
         if todo:
             out += remedy.sheet(list(todo.values()))
     return "\n".join(out + ["---", "", GATE_NOTE]) + "\n"
@@ -1333,7 +1391,7 @@ def main(argv: list[str] | None = None) -> int:
         shown = [f for f in fs if SEV_ORDER[f.severity] <= LEVELS[ns.level]]
         if ns.format == "json":
             records.append({"path": law.path, "title": law.title, "type": law.kind, "articles": len(law.articles), "findings": [
-                dict(asdict(f), options=remedy.options(f.code, source_line(law, f)), manual_review=True) if f.severity == BLOCK else asdict(f) for f in shown]})
+                dict(asdict(f), options=remedy.options(f.code, source_line(law, f)), manual_review=True) if f.code in remedy.REMEDIES else asdict(f) for f in shown]})
         elif ns.format == "md":
             chunks.append(render_md(law, shown))
         elif ns.format == "github":

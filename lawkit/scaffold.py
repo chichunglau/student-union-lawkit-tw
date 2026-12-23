@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from .lawlint import int2cn
-from .system import SYSTEMS, UNION, UNION_OUT, Overlay
+from .system import DIVISION, DIVISION_FILE, SYSTEMS, UNION, UNION_OUT, Overlay
 
 LEVELS = {
     "university": {
@@ -92,11 +92,23 @@ def cn_amount(n: int) -> str:
 
 def system_text(key: str, system: str) -> str:
     """取得某一體制之範本原文；預留欄位未填。"""
+    if system == DIVISION:
+        return _overlay(DIVISION_FILE).apply(key, system_text(key, "federal"))
     text = (data_dir("templates") / TEMPLATES[key]).read_text(encoding="utf-8")
     overlay = SYSTEMS[system][2]
     if not overlay:
         return text
-    return Overlay((data_dir("systems") / overlay).read_text(encoding="utf-8")).apply(key, text)
+    return _overlay(overlay).apply(key, text)
+
+
+def _overlay(name: str) -> Overlay:
+    return Overlay((data_dir("systems") / name).read_text(encoding="utf-8"))
+
+
+def union_text(system: str = "federal") -> str:
+    """聯邦制之總章程；預留欄位未填。"""
+    text = (data_dir("systems") / UNION).read_text(encoding="utf-8")
+    return _overlay(DIVISION_FILE).apply("union", text) if system == DIVISION else text
 
 
 def branch_list(campuses: list[str]) -> str:
@@ -107,7 +119,8 @@ def _fill(text: str, v: dict[str, str]) -> str:
     return re.sub(r"\{\{(.+?)\}\}", lambda m: v[m.group(1)], text)
 
 
-def create(kind: str, school: str, level: str, fee: int, outdir: str, system: str = "presidential", campuses: list[str] | None = None) -> list[Path]:
+def create(kind: str, school: str, level: str, fee: int, outdir: str, system: str = "presidential", campuses: list[str] | None = None,
+           divisions: list[str] | None = None) -> list[Path]:
     v = dict(LEVELS[level], 學校全銜=school, 會費金額=cn_amount(fee))
     out = Path(outdir)
     todo: list[tuple[Path, str]] = []
@@ -118,18 +131,20 @@ def create(kind: str, school: str, level: str, fee: int, outdir: str, system: st
     else:
         keys = list(TEMPLATES) if kind == "all" else [kind]
         if system == "federal":
-            names = list(dict.fromkeys(c.strip() for c in campuses or []))
+            if campuses and divisions:
+                raise SystemExit("--campus 及 --division 只能擇一：分會依校區或依學制設置。")
+            system = DIVISION if divisions else system
+            names = list(dict.fromkeys(c.strip() for c in divisions or campuses or []))
             if len(names) < 2 or not all(names):
-                raise SystemExit("多校區聯邦制須以 --campus 指定二個以上校區名稱，例如 --campus 甲校區 乙校區。")
+                raise SystemExit("聯邦制須指定二個以上分會：依校區者用 --campus 甲校區 乙校區；依學制者用 --division 日間部 進修部 研究所。")
             if any(re.search(r'[\\/:*?"<>|]|^\.+$', n) for n in names):
-                raise SystemExit("校區名稱不得含有 \\ / : * ? \" < > | 或僅由句點組成。")
+                raise SystemExit("校區或學制名稱不得含有 \\ / : * ? \" < > | 或僅由句點組成。")
             if kind in ("all", "charter"):
-                union = (data_dir("systems") / UNION).read_text(encoding="utf-8")
-                todo.append((out / "總會" / UNION_OUT, _fill(union, dict(v, 分會清單=branch_list(names)))))
+                todo.append((out / "總會" / UNION_OUT, _fill(union_text(system), dict(v, 分會清單=branch_list(names)))))
             for name in names:
-                todo += [(out / name / TEMPLATES[k], _fill(system_text(k, system), dict(v, 校區=name))) for k in keys]
-        elif campuses:
-            raise SystemExit("--campus 僅適用於 --system federal。")
+                todo += [(out / name / TEMPLATES[k], _fill(system_text(k, system), dict(v, 校區=name, 學制別=name))) for k in keys]
+        elif campuses or divisions:
+            raise SystemExit("--campus 及 --division 僅適用於 --system federal。")
         else:
             todo += [(out / TEMPLATES[k], _fill(system_text(k, system), v)) for k in keys]
     for f, _ in todo:

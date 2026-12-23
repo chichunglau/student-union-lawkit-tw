@@ -498,6 +498,8 @@ python scripts/lawlint.py --remedies
 | 專科學校 | [專科學校法第四十二條](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=H0040001)：同上 | 同上 |
 | 高級中等學校 | [高級中等教育法第五十三條](https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=H0060043&flno=53)：學校應輔導成立學生會並提供必要協助；學生為當然會員 | 法律未明文；主管機關[問答集](https://studentaffairs.cloud.ncnu.edu.tw/2019-04-16-05-28-48/2019-04-16-05-31-42/14-sample-data-articles/765-%E6%B3%95%E8%A6%8Fq-a%E5%B0%88%E5%8D%80.html)認為得收取，但不得強制，亦不得因此剝奪選舉權 |
 
+**會員能不能限特定學制。** 大學法第三十三條第二項規定學生會由全校學生選舉產生，第三項規定學生為當然會員，未區分學制；同條第二項另容許「其他相關自治組織」。[大專校院學生會運作原則](https://www.yda.gov.tw/docDetail.aspx?docid=225&pid=58&uid=119)第二點規定學校對外僅有一個學生會；教育部青年發展署[答復](https://sa.yda.gov.tw/upload/news/sMAfgwopLfYZqqbNYBAG8ZMpWWW6wCColP3VCznC.pdf)表示該原則屬行政指導，實務上有學校設二個以上學生會，但對外仍以一個為代表。本工具包因此不攔截依學制限定會員之章程，只警告並附修改方案；四種模式見 `contested-clauses.md` 第二十項。
+
 #### 二、位階
 
 國家法令 → 學校組織規程及校務會議通過之章則 → 學生會章程 → 自治法律 → 自治命令 → 會議決議。
