@@ -1,6 +1,6 @@
 ---
 name: tw-sa-organization-act
-description: "撰寫臺灣學生會各機關的組織法、組織條例：行政中心（行政部門）、學生議會、評議委員會（學生法院）、選舉委員會的單位設置、職掌、員額、任免、任期、代理、出缺、迴避及移交。使用者提到組織法、組織條例、部門職掌、設哪些部、幹部編制、幹部任免、交接辦法、議會組織、學生法院組織，或對外發言、發言人、聯合聲明、贊助、募款、加入校外組織、出訪、活動安全及危機處理規定時使用。"
+description: "撰寫臺灣學生會各機關的組織法、組織條例：行政中心（行政部門）、學生議會、評議委員會（學生法院）、選舉委員會的單位設置、職掌、員額、任免、任期、代理、出缺、迴避及移交。使用者提到組織法、組織條例、部門職掌、設哪些部、幹部編制、幹部任免、交接辦法、議會組織、學生法院組織，或對外發言、發言人、聯合聲明、贊助、募款、加入校外組織、活動安全、危機處理、工作分派及職場霸凌申訴規定時使用。"
 license: MIT
 compatibility: "純文字即可使用；檢核程式需 Python 3.9 以上"
 metadata:
@@ -32,7 +32,7 @@ metadata:
 
 - 行政中心：以 `assets/03-organization-act.md` 為底稿。
 - 學生議會：以 `assets/10-council-organization-act.md` 為底稿。
-- 對外發言、贊助、募款、校外組織、出訪、活動安全及危機處理：以 `assets/16-external-affairs-act.md` 為底稿，並先看 `references/governance-scenarios.md` 中相同情境的推演。
+- 對外發言、贊助、募款、校外組織、活動安全、危機處理、工作分派及內部申訴：以 `assets/16-external-affairs-act.md` 為底稿，並先看 `references/governance-scenarios.md` 中相同情境的推演。
 - 評議委員會、選舉委員會：依 `references/organization-outlines.md` 的條次表起草。
 - 各機關共通之移交規定，已由職務移交通則處理（見 `tw-sa-legislation-standards`），組織法不重複規定。
 

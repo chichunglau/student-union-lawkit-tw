@@ -85,6 +85,7 @@ CASES = [
     ("L315", "候選人前一學期操行成績應達八十分以上。", "候選人應已於本校完成一學期以上之修業。"),
     ("L315", "未受小過以上處分者，得登記為候選人。", "選舉委員會不得要求候選人提出成績單或獎懲紀錄。"),
     ("L316", "本會得對外公開募款，協助受災民眾。", "本會得協助宣傳本校辦理之賑災募款。"),
+    ("C511", "幹部不得向學校檢舉本會。", "本會各機關不得因檢舉，而免除檢舉人之職務。"),
     ("L310", "補助之申請另定之。", "補助之申請期限，由行政中心以辦法定之。"),
 ]
 
@@ -770,18 +771,17 @@ def test_scenario_dates_are_computed():
     assert len(rows) >= 13
     for shown, start, days in rows:
         assert deadline.roc(deadline.within(date.fromisoformat(start), int(days))[1], False) == shown, (shown, start, days)
-    # 失聯：第六十一日；參訪：出發日前三十日及六十日
+    # 失聯：第六十一日；移交清冊：任期屆滿十四日前
     day = lambda s, n: (date.fromisoformat(s).toordinal() + n)
     assert date.fromordinal(day("2027-10-04", 60)) == date(2027, 12, 3)
     assert date.fromordinal(day("2027-11-30", 60)) == date(2028, 1, 29)
     assert date.fromordinal(day("2027-11-30", 60 - 56)) == date(2027, 12, 4)
-    assert date.fromordinal(day("2028-01-24", -30)) == date(2027, 12, 25)
-    assert date.fromordinal(day("2028-01-24", -60)) == date(2027, 11, 25)
+    assert date.fromordinal(day("2027-07-31", -14)) == date(2027, 7, 17)
 
 
 def test_scenario_structure_and_citations():
     heads = re.findall(r"^### (\d+)　", SCENARIOS, re.M)
-    assert [int(h) for h in heads] == list(range(1, 25))
+    assert [int(h) for h in heads] == list(range(1, 27))
     for part in re.split(r"^### \d+　", SCENARIOS, flags=re.M)[1:]:
         for field in ("**情境**", "**推演**", "**處理**", "**範本**"):
             assert field in part, part[:20]
@@ -822,3 +822,30 @@ def test_own_corrections_do_not_trip_external_rules():
     for text in ("本會得協助宣傳本校辦理之賑災募款。", "本會為迎新活動募款者，應先公告用途。",
                  "由本會代為轉發贊助者之訊息。", "接受採訪之人，應載明屬個人意見。"):
         assert not {"L316", "C522", "C502"} & codes(text), text
+
+
+def test_removed_topic_is_gone_everywhere():
+    for f in [*(ROOT / "shared").glob("*.md"), *(ROOT / "templates").glob("*.md"), *(ROOT / "prompts").glob("*.md"), *(ROOT / "skills").glob("*/SKILL.md"), ROOT / "README.md", ROOT / "CHANGELOG.md"]:
+        text = f.read_text(encoding="utf-8")
+        assert "境外參訪" not in text and "第三十三條之三" not in text, f.name
+
+
+@pytest.mark.parametrize("sysname", list(system.SYSTEMS))
+def test_handover_corruption_and_bullying_gaps_are_closed(sysname):
+    get = lambda key, n: next(x for x in parse(scaffold.system_text(key, sysname)).articles if x.num == n)
+    assert "當選證明書" in get("election", 29).body()
+    assert "亦不延長前任之任期" in get("election", 40).paras[3].text
+    assert "代為移交" in get("handover", 12).body() and "鑰匙" in get("handover", 6).body()
+    assert "同住" in get("finance", 18).body() and "回扣" in get("finance", 18).paras[2].text
+    assert "不得揭露檢舉人之身分" in get("finance", 27).body()
+    assert len(get("finance", 31).paras[0].items) == 4
+    assert "向議長申訴" in get("external", 19).body()
+
+
+def test_election_dispute_ends_before_handover():
+    """爭議決定最遲日，須早於任期屆滿。"""
+    from datetime import date
+    end = date(2027, 5, 18)
+    for days in (3, 7, 14):
+        end = deadline.within(end, days)[1]
+    assert end == date(2027, 6, 11) and (date(2027, 7, 31) - end).days == 50
