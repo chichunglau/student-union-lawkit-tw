@@ -86,6 +86,7 @@ CASES = [
     ("L315", "未受小過以上處分者，得登記為候選人。", "選舉委員會不得要求候選人提出成績單或獎懲紀錄。"),
     ("L316", "本會得對外公開募款，協助受災民眾。", "本會得協助宣傳本校辦理之賑災募款。"),
     ("C511", "幹部不得向學校檢舉本會。", "本會各機關不得因檢舉，而免除檢舉人之職務。"),
+    ("L317", "行為人於七日內返還款項者，本會不予追究。", "本會與行為人和解者，不得以返還款項作為不移送之條件。"),
     ("L310", "補助之申請另定之。", "補助之申請期限，由行政中心以辦法定之。"),
 ]
 
@@ -849,3 +850,46 @@ def test_election_dispute_ends_before_handover():
     for days in (3, 7, 14):
         end = deadline.within(end, days)[1]
     assert end == date(2027, 6, 11) and (date(2027, 7, 31) - end).days == 50
+
+
+CASES_SECTION = SCENARIOS[SCENARIOS.index("### 近年案例"):SCENARIOS.index("### 8　")]
+
+
+def test_real_cases_are_anonymous():
+    """真實案例不得出現校名、姓氏、來源連結或精確金額。"""
+    body = CASES_SECTION.replace("大專校院", "")
+    assert not re.search(r"[\u4e00-\u9fff]{2,8}(?:大學|科大|學院|高中|高職)(?!法)", body)
+    assert not re.search(r"https?://|[\u4e00-\u9fff](?:姓|某某)|第[一二三四五六七八九十]+屆", body)
+    assert not re.search(r"\d{2,}", re.sub(r"\|[-|]+\|", "", body))
+    rows = [r for r in body.splitlines() if re.match(r"\| [甲乙丙丁戊] \|", r)]
+    assert len(rows) == 5 and all("元" in r and ("判處" in r or "未查得後續結果" in r) for r in rows)
+    assert "不是法院認定的事實" in body
+
+
+def test_case_citations_exist():
+    laws = {short_name(x.title): x for x in (parse(scaffold.system_text(k, "presidential")) for k in scaffold.TEMPLATES)}
+    seen = 0
+    for row in re.findall(r"^\|[^|]+\| [甲乙丙丁戊、（）議會未同意]+ \| (.+) \|$", CASES_SECTION, re.M):
+        name = next(n for n in laws if row.startswith(n)); last = None
+        for art, par, item in re.findall(r"(?:第([一二三四五六七八九十]+)條)?(?:第([一二三四五六七八九十]+)項)?(?:第([一二三四五六七八九十]+)款)?", row):
+            if not (art or par or item):
+                continue
+            if art:
+                last = next(x for x in laws[name].articles if x.num == cn2int(art))
+            if par:
+                assert len(last.paras) >= cn2int(par), row
+            if item:
+                assert len(last.paras[cn2int(par) - 1].items) >= cn2int(item), row
+            seen += 1
+    assert seen >= 10
+
+
+@pytest.mark.parametrize("sysname", list(system.SYSTEMS))
+def test_finance_gaps_found_by_real_cases_are_closed(sysname):
+    get = lambda n, key="finance": next(x for x in parse(scaffold.system_text(key, sysname)).articles if x.num == n)
+    assert "契約總額" in get(6).body()
+    assert "不得將印鑑借予" in get(21).paras[1].text and "解除職務當日" in get(21).paras[2].text and "二日內存入" in get(21).paras[4].text
+    assert "每月五日前" in get(25).body()
+    assert len(get(26).paras[0].items) == 5 and "不得以協議" in get(26).paras[1].text
+    assert len(get(30).paras[0].items) == 5 and "不得以不移請司法機關" in get(30).paras[1].text
+    assert "當場核對" in get(7, "handover").body()
