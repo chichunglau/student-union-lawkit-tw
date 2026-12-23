@@ -101,7 +101,7 @@ metadata:
 
 - `references/governance-models.md`：七種體制之組成、利弊、適用情形及法規界限。
 - `references/contested-clauses.md`：二十八項爭議條款之推演，供比較不同設計。
-- `references/governance-scenarios.md`：二十六個治理情境之推演。使用者說的是已經發生的事件，而不是要立哪一種法時，先看這份。
+- `references/governance-scenarios.md`：二十八個治理情境之推演。使用者說的是已經發生的事件，而不是要立哪一種法時，先看這份。
 - `references/regulation-map.md`：法規七大組、必備判斷標準及可合併之法規。
 - `references/workflow.md`：共同流程、交付內容及人工檢核表。
 - `references/clarity.md`：七問法、灰色地帶對照表、歧義壓力測試。

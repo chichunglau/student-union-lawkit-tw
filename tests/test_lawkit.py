@@ -782,7 +782,7 @@ def test_scenario_dates_are_computed():
 
 def test_scenario_structure_and_citations():
     heads = re.findall(r"^### (\d+)　", SCENARIOS, re.M)
-    assert [int(h) for h in heads] == list(range(1, 27))
+    assert [int(h) for h in heads] == list(range(1, 29))
     for part in re.split(r"^### \d+　", SCENARIOS, flags=re.M)[1:]:
         for field in ("**情境**", "**推演**", "**處理**", "**範本**"):
             assert field in part, part[:20]
@@ -893,3 +893,21 @@ def test_finance_gaps_found_by_real_cases_are_closed(sysname):
     assert len(get(26).paras[0].items) == 5 and "不得以協議" in get(26).paras[1].text
     assert len(get(30).paras[0].items) == 5 and "不得以不移請司法機關" in get(30).paras[1].text
     assert "當場核對" in get(7, "handover").body()
+
+
+def test_composite_scenarios_are_fictional_and_safe():
+    body = SCENARIOS[SCENARIOS.index("## 六、複合事件"):SCENARIOS.index("## 第一次說明的格式")]
+    assert "以下兩題均為虛構" in body and body.count("\n### ") == 2
+    assert not re.search(r"[\u4e00-\u9fff]{2,8}(?:大學|科大|學院|高中|高職)(?!法)|[\u4e00-\u9fff]姓", body)
+    for m in re.findall(r"https?://[^)\s]+", body):
+        assert m.startswith("https://www.mohw.gov.tw/"), m
+
+
+@pytest.mark.parametrize("sysname", list(system.SYSTEMS))
+def test_elected_representatives_keep_their_votes(sysname):
+    get = lambda n, key="external": next(x for x in parse(scaffold.system_text(key, sysname)).articles if x.num == n)
+    body = get(18).body()
+    assert "由議長調整" in body and "不得停止其出席、發言或表決之權利" in body
+    assert "報案" in get(17).paras[5].text and "錄影或監看裝置" in get(2).body()
+    assert len(get(6, "handover").paras[0].items) == 9 and "會同移交人及接收人" in get(6, "handover").paras[1].text
+    assert len(get(14, "information").paras[0].items) == 4
