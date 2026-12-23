@@ -6,12 +6,13 @@
 
 「過半數同意」是議員總額的一半，還是出席議員的一半？會長收到法案後不公布也不退回，接下來怎麼辦？學生自治的爭議，多半不是有人違法，而是條文沒寫清楚。本專案提供：
 
-- **十二個 AI 撰寫技能**：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案、審查、整體規劃，以及公文、裁判書。
-- **十七部互相引用的範本法規**：共三百八十二條，可直接改成貴校版本。
+- **十三個 AI 撰寫技能**：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案、審查、整體規劃、憲政危機推演，以及公文、裁判書。
+- **十七部互相引用的範本法規**：共三百八十三條，可直接改成貴校版本。
 - **七種體制任選**：三權、兩權、內閣、混合、理監事、聯邦（依校區或依學制設分會）、半總統，各有整套範本，並說明利弊。
 - **爭議條款推演**：二十八個常見爭議代入實際人數及日期走一遍，說明兩邊的理由及建議寫法。
 - **治理問題推演**：二十八個情境，從敗選拒絕交接、職場霸凌、回扣及款項短少，到活動受傷、聲明寫錯、記者來電、贊助及複合事件，說明誰在什麼時候做什麼；財務部分附五件不具名的近年案例。
-- **十一份公文及裁判書範本**：函、公告、開會通知單、簽、令、會議紀錄、評議決定書、裁定書。
+- **憲政危機推演**：機關停擺、互不承認或互相等待時，排出逐日時間表，標出沒有人接手、沒有期限、互相等待、球員兼裁判及條文互撞。八個情境，含一件不具名的真實事件；也可以填入貴會自己的法規推演。
+- **十三份公文及裁判書範本**：函、公告、開會通知單、簽、令、會議紀錄、評議決定書、裁定書，含保留異議之函及案件終結公告。
 - **檢核程式**：找出灰色地帶、引用錯誤、用字錯誤及結構缺漏。不需連網，不需安裝其他套件。
 - **防違憲攔截**：有違憲疑義、牴觸章程或逾越自治權限的條文，程式拒絕輸出定稿，並列出二種以上修改方案、適用情形及代價，附人工核對表。
 - **修正條文對照表產生器**：自動比對新舊條文，輸出 Word。
@@ -38,6 +39,7 @@
 | 辦法、細則、規則 | [subordinate-regulation.md](prompts/subordinate-regulation.md) |
 | 修法及條文對照表 | [amendment.md](prompts/amendment.md) |
 | 找現有條文的漏洞或違憲疑義 | [law-review.md](prompts/law-review.md) |
+| 機關停擺、互不承認、選舉爭議拖到交接期 | [crisis-drill.md](prompts/crisis-drill.md) |
 | 函、公告、開會通知、簽、令、會議紀錄 | [official-document.md](prompts/official-document.md) |
 | 評議決定書、學生法院裁判書 | [judgment.md](prompts/judgment.md) |
 
@@ -85,6 +87,14 @@ python -m lawkit compare 現行.md 修正.md -o 對照表.docx
 # 計算期限：自十月十八日之翌日起十日內，末日是哪一天
 python -m lawkit deadline 116-10-18 10
 
+# 憲政危機推演：找斷點、排時間表；會長拒絕配合、可參與評議者只剩三人
+python -m lawkit crisis check
+python -m lawkit crisis run 1 --start 116-05-18 --seats 21 --judges 3 --stance 會長=拒絕
+
+# 推演貴會自己的法規：先輸出空白對照表，填好後指定
+python -m lawkit crisis table --blank -o 對照表.md
+python -m lawkit crisis check --table 對照表.md
+
 # 輸出公布版面；有攔截事項時拒絕輸出
 python -m lawkit export 法規/07-finance-act.md --charter 法規/01-charter.md -o 財務法.docx
 
@@ -129,6 +139,25 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 
 **這項機制只能提示疑義，不能認定違憲或合憲。** 國家法令是否違憲由憲法法庭判斷；法規有無牴觸章程由貴會評議機關決定。程式比對的是文字樣式，換一種說法就可能漏抓，仍須人工審查。完整清單、憲法依據及五步審查見 [防違憲關卡](shared/constitutional-gate.md)，實際報告見 [範例](examples/gate-before.md)。
 
+## 憲政危機推演
+
+條文平常看不出問題，要等有人不做、不能做或不承認時才會斷。推演先假設最壞的情形，再把每一步排成日期：
+
+| 情境 | 問的是什麼 |
+|---|---|
+| 1 選舉爭議拖進交接期 | 爭議沒有結論，交接會不會跟著停 |
+| 2 兩個人都說自己是會長 | 學校及銀行該聽誰的 |
+| 3 爭議進行中修改規則 | 新規則能不能用在這一案 |
+| 4 會長不公布 | 接手的人也不做時，還有誰 |
+| 5 解職後不走 | 何時失去職權，何時交出印鑑 |
+| 6 選舉委員會組不成 | 趕不趕得上選舉公告最遲日 |
+| 7 會長、副會長及議長都出缺 | 誰能簽名，能簽到哪裡 |
+| 8 拒不執行評議決定 | 最後一步是不是還要靠不執行的那個機關 |
+
+排成日期才看得到的問題：撰寫範本時，原先打算把人事同意期限一律定為三十日，單看合理；推演情境 6 才發現，補足選舉委員會比選舉公告最遲日晚七日，因此選舉委員出缺後的同意期限改為七日。
+
+程式只依條文計算日期及找出缺口，**不判斷誰對誰錯，也不預測結果**。做法、時間表及處置見 [憲政危機推演](shared/crisis-drills.md)；填好的對照表及體檢報告見 [範例](examples/crisis-report.md)。
+
 ## 先選體制
 
 | 體制 | 誰來運作 | 主要的利 | 主要的弊 | 整套範本 |
@@ -153,14 +182,14 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 | [行政中心組織法](templates/03-organization-act.md) | 20 | 職掌重疊、卸任不移交、帳號由個人持有 |
 | [學生議會議事程序法](templates/04-council-procedure-act.md) | 30 | 流會、中途離席、委員會不審案 |
 | [選舉罷免法](templates/05-election-recall-act.md) | 42 | 同額競選、得票數相同、系統中斷、選舉爭議 |
-| [評議程序法](templates/06-adjudication-procedure-act.md) | 27 | 迴避後人數不足、機關不執行決定 |
+| [評議程序法](templates/06-adjudication-procedure-act.md) | 27 | 迴避後人數不足、機關不執行決定、案件沒有結論就停止 |
 | [財務法](templates/07-finance-act.md) | 33 | 預算未通過、會長核准自己的請款、個人帳戶 |
 | [重大災害期間應變特別條例](templates/08-special-act.md) | 12 | 何時啟動、何時結束、不能碰的底線 |
 | [活動經費補助辦法](templates/09-regulation-order.md) | 14 | 主觀評分、逾期核銷 |
 | [學生議會組織法](templates/10-council-organization-act.md) | 14 | 秘書處無人負責、調查權沒有界限 |
 | [學生代表產生法](templates/11-student-representative-act.md) | 16 | 代表由誰選、能否自行判斷、缺席 |
 | [資訊公開及個人資料保護法](templates/12-information-privacy-act.md) | 20 | 拒絕公開的理由、個資留存多久、外洩通知 |
-| [職務移交通則](templates/13-handover-act.md) | 16 | 找不到接收人、帳號綁在個人手機、逾期不移交 |
+| [職務移交通則](templates/13-handover-act.md) | 17 | 找不到接收人、帳號綁在個人手機、逾期不移交、卸任前提早關閉服務 |
 | [行政中心處務規程](templates/14-office-rules.md) | 14 | 公文沒人回、誰有權核決、刪除批評留言 |
 | [器材借用辦法](templates/15-equipment-loan-order.md) | 12 | 毀損賠償、逾期歸還 |
 | [對外事務及重大事件處理法](templates/16-external-affairs-act.md) | 20 | 誰能代表發言、聲明寫錯、贊助、危機說明 |
@@ -168,16 +197,16 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 
 上表為 A 三權總統制；其他體制的條數相同，F 另有總章程三十二條。
 
-範本中的門檻、金額及日數是可運作的預設值，不是標準答案。章程的選項及後果見 [決策點說明](skills/tw-sa-charter/references/charter-decisions.md)；門檻、不信任、覆議、罷免、選務隸屬等爭議設計見 [爭議條款推演](shared/contested-clauses.md)；已經發生的事件怎麼處理，見 [治理問題推演](shared/governance-scenarios.md)；還需要哪些法規見 [法規體系表](skills/tw-sa-law-planner/references/regulation-map.md)。
+範本中的門檻、金額及日數是可運作的預設值，不是標準答案。章程的選項及後果見 [決策點說明](skills/tw-sa-charter/references/charter-decisions.md)；門檻、不信任、覆議、罷免、選務隸屬等爭議設計見 [爭議條款推演](shared/contested-clauses.md)；已經發生的事件怎麼處理，見 [治理問題推演](shared/governance-scenarios.md)；機關停擺或互不承認，見 [憲政危機推演](shared/crisis-drills.md)；還需要哪些法規見 [法規體系表](skills/tw-sa-law-planner/references/regulation-map.md)。
 
 ## 檢核規則
 
 | 類別 | 檢查什麼 |
 |---|---|
-| A 明確性 | 不確定用語、門檻分母、期限起算點、「等」字、概括條款、缺少主體、任期起迄 |
+| A 明確性 | 不確定用語、門檻分母、期限起算點、「等」字、概括條款、缺少主體、漏寫「應」、任期起迄 |
 | R 引用 | 引用的條、項、款是否存在，包含跨法規引用 |
 | C 合憲性 | 平等、言論、集會結社、隱私、人身、財產、救濟、選舉、比例原則、正當程序、權力分立、牴觸章程 |
-| L 合法性 | 罰鍰、會費與註冊連結、學籍成績、自行調查性別事件、空白授權 |
+| L 合法性 | 罰鍰、會費與註冊連結、學籍成績、自行調查性別事件、空白授權、裁判者由當事人擔任或指派 |
 | W 用字 | 法律統一用字表及用語表、口語、中國大陸用語、阿拉伯數字 |
 | F 體例 | 條次、款次、標點、分款 |
 | S 結構 | 該類型法規通常應有而缺少的事項 |

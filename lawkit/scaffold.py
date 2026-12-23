@@ -63,7 +63,9 @@ TEMPLATES = {
 DOCUMENTS = {
     "letter": "letter-to-school.md",
     "letter-decision": "letter-decision.md",
+    "letter-objection": "letter-objection.md",
     "notice": "notice.md",
+    "notice-closure": "notice-closure.md",
     "meeting": "meeting.md",
     "memo": "memo.md",
     "decree": "decree.md",

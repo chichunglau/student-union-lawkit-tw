@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from lawkit import cli, deadline, doclint, lawcompare, prompt, remedy, scaffold, system  # noqa: E402
+from lawkit import cli, crisis, deadline, doclint, lawcompare, prompt, remedy, scaffold, system  # noqa: E402
 from lawkit.lawlint import BLOCK, CONSTITUTION, JUSTIFIABLE, RULES, Linter, blocked, constitution_hits, cn2int, int2cn, lint_text, parse, short_name  # noqa: E402
 
 
@@ -45,6 +45,8 @@ CASES = [
     ("A105", "有下列情形之一者，不予補助：\n\n一、逾期。\n\n二、其他不宜補助之活動。", "有下列情形之一者，不予補助：\n\n一、逾期。\n\n二、其他依財務法規定不得補助之活動。"),
     ("A106", "器材之借用應經同意。", "器材之借用應經活動部部長同意。"),
     ("A106", "應公告於本會網站。", "議長應公告於本會網站。"),
+    ("A109", "新舊任會長於選舉結果公告之翌日起三十日內公開辦理交接，新任會長應於就職時宣誓。", "新舊任會長應自選舉結果公告之翌日起三十日內公開辦理交接。"),
+    ("A109", "財務部於每月十五日前公告收支明細。", "會長於收受之翌日起十日內未公布者，由議長公布之。"),
     ("A110", "會長及／或副會長出席。", "會長或副會長出席。"),
     ("A111", "會議以公開為原則。", "會議應公開。"),
     ("A112", "本會保留最終解釋權。", "解釋爭議由評議委員會決定。"),
@@ -82,6 +84,10 @@ CASES = [
     ("L313", "本校大學部日間部學生為本會會員。", "本校各學制具有學籍之學生，為本會當然會員。"),
     ("L313", "本會會員，以本校日間部學生為限。", "大學部學生參加會員大會者，應攜帶學生證。"),
     ("L313", "本校日間研究所、學院部、專科部在學學生，均為本會之當然會員。", "本校日間部、進修部及研究所學生，均為本會會員。"),
+    ("L320", "會長為評議委員會當然主任委員。", "評議委員會置主任委員一人，由評議委員互選之。"),
+    ("L320", "評議委員會之主任委員，由會長兼任。", "評議委員由會長提名，經議員總額過半數同意後任命之。"),
+    ("L320", "臨時委員由秘書長派任，總人數不得超過四人。", "會長不得擔任評議委員或選舉委員。"),
+    ("L320", "會長任命召集委員，並由其召開會議。", "議長出缺時，由選舉委員會主任委員代行會長職權。"),
     ("L313", "研究生不屬本會會員。", "研究生為議員候選人者，以研究所為選舉區。"),
     ("L314", "本法未規定者，準用公職人員選舉罷免法。", "本法未規定者，準用內政部訂定之會議規範。"),
     ("L314", "會長出缺之處理，依憲政慣例辦理。", "會長出缺之處理，依組織章程第十五條規定辦理。"),
@@ -223,7 +229,7 @@ def test_compact_prompt_fits_small_limits():
 
 def test_skill_frontmatter_and_links():
     dirs = [p.parent for p in (ROOT / "skills").glob("*/SKILL.md")]
-    assert len(dirs) == 12
+    assert len(dirs) == 13
     for d in dirs:
         t = (d / "SKILL.md").read_text(encoding="utf-8")
         name = re.search(r"^name: (.+)$", t, re.M).group(1)
@@ -957,6 +963,7 @@ def test_elected_representatives_keep_their_votes(sysname):
 
 # ---- 修改方案推薦 ----
 ALL_RULES = {**RULES, **doclint.RULES}
+DRILL = set(crisis.FLAGS)  # 憲政危機推演之缺口，不是檢核規則
 
 
 def _plain_text(o):
@@ -966,8 +973,8 @@ def _plain_text(o):
 
 def test_every_block_has_at_least_two_remedies():
     blocks = {c for c, r in ALL_RULES.items() if r[0] == BLOCK}
-    assert set(remedy.REMEDIES) == blocks | {"L313", "L319"}
-    for code in blocks:
+    assert set(remedy.REMEDIES) == blocks | {"L313", "L319", "L320"} | DRILL
+    for code in blocks | DRILL:
         opts = remedy.options(code)
         assert 2 <= len(opts) <= len(remedy.MARKS), code
         assert len({o["name"] for o in opts}) == len(opts), code
@@ -1151,3 +1158,269 @@ def test_membership_example_numbers():
     body = CONTESTED[CONTESTED.index("### 20　"):CONTESTED.index("### 21　")]
     assert "日間部五人、研究所一人、進修部一人" in body and "2,500 人" in body
     assert not re.search(r"[\u4e00-\u9fff]{2,8}(?:大學|科大|學院)(?!法|部|生)", body.replace("日間大學部", "").replace("學生會", ""))
+
+
+# ---- 憲政危機推演 ----
+DRILLS = (ROOT / "shared/crisis-drills.md").read_text(encoding="utf-8")
+LAW_NAMES = "|".join(sorted(system.NAMES, key=len, reverse=True))
+CITE = re.compile(rf"({LAW_NAMES})?第([一二三四五六七八九十]+)條(?:第([一二三四五六七八九十]+)項)?(?:第([一二三四五六七八九十]+)款)?")
+
+
+def _laws(sysname):
+    return {short_name(x.title): x for x in (parse(scaffold.system_text(k, sysname)) for k in scaffold.TEMPLATES)}
+
+
+def _cited(laws, text):
+    """引用之條文內容；不存在者為 None。"""
+    out, law = [], None
+    for name, art, par, item in CITE.findall(text):
+        law = laws[name] if name else law
+        a = next((x for x in law.articles if x.num == cn2int(art)), None) if law else None
+        if not a or par and len(a.paras) < cn2int(par):
+            out.append(None)
+            continue
+        p = a.paras[cn2int(par) - 1] if par else None
+        if item:
+            p = p or a.paras[0]
+            out.append(p.items[cn2int(item) - 1].text if len(p.items) >= cn2int(item) else None)
+        else:
+            out.append(p.text + "".join(i.text for i in p.items) if p else a.body())
+    return out
+
+
+@pytest.mark.parametrize("sysname", list(crisis.SYSTEM_NAMES))
+def test_crisis_table_matches_the_templates(sysname):
+    """對照表每一列之條次存在，且該條確實寫著所列日數及機關。"""
+    laws, t = _laws(sysname), crisis.builtin(sysname)
+    assert len(t.duties) >= 31 and len(t.organs) >= 5
+    alias = {"會長": "提名人|移交人", "分會長": "提名人|移交人", "評議委員會": "主任委員", "監事會": "主任監事", "評議小組": "召集人|評議小組成員"}
+    for d in t.duties.values():
+        for days, basis, needed in ((d.days, d.basis, True), (d.fdays, d.fbasis, not d.fallback.startswith(("→", "不設")))):
+            if not needed and not basis:
+                continue
+            got = _cited(laws, basis)
+            assert got and None not in got, (d.code, basis)
+            body = "".join(got)
+            assert not days or int2cn(abs(days)) + "日" in body or days == 1 and "翌日完成" in body, (d.code, basis, days, body[:60])
+        organ = re.sub("前任|新任", "", d.organ)
+        if organ not in ("不服之候選人", "受拘束之機關"):
+            assert re.search(organ + "|" + alias.get(organ, organ), "".join(_cited(laws, d.basis))), (d.code, organ)
+    for row in [*(o[i] for o in t.organs for i in (2, 4, 6)), *(j[5] for j in t.judges),
+                *(b for s in crisis.SCENARIOS.values() for x in s.steps if isinstance(x, crisis.Law) for b in (x.basis, x.other[1]) if b)]:
+        assert _cited(laws, row) and None not in _cited(laws, row), row
+
+
+@pytest.mark.parametrize("sysname", list(crisis.SYSTEM_NAMES))
+def test_own_templates_have_no_break_points(sysname):
+    flags, rest = crisis.check(crisis.builtin(sysname))
+    assert not flags, flags
+    assert rest and all("裁判不能由其他機關代作" in f.text for f in rest)
+
+
+BAD_TABLE = """
+| 代號 | 事項 | 負責機關 | 起算點 | 期限（日） | 依據 | 不作為時 | 接手期限（日） | 接手依據 |
+|---|---|---|---|---|---|---|---|---|
+| 公布 | 公布法規 | 會長 | 收受 | 10 | 甲法第一條 | | | |
+| 同意 | 行使同意權 | 學生議會 | 申請書 | | 甲法第二條 | 自動：視為同意 | | |
+| 名單 | 提出委員名單 | 學生議會 | 申請書 | 7 | 甲法第三條 | 會長 | 3 | 甲法第三條 |
+| 申請書 | 送出申請書 | 會長 | 名單 | 7 | 甲法第四條 | 學生議會 | 3 | 甲法第四條 |
+| 審理 | 作成決定 | 評議委員會 | 受理 | 14 | 甲法第五條 | 不設：理由 | | |
+| 審理 | 作成決定 | 評議委員會 | 受理 | 30 | 乙法第九條 | 不設：理由 | | |
+
+| 機關 | 不能行使職權時 | 依據 | 兩人自稱時由誰認定 | 認定依據 | 不服從決定時 | 處理依據 |
+|---|---|---|---|---|---|---|
+| 會長 | 副會長 | 章程第一條 | | | 彈劾 | 章程第二條 |
+
+| 裁判機關 | 主席由誰擔任 | 成員來源及人數 | 開會人數 | 議決人數 | 依據 |
+|---|---|---|---|---|---|
+| 評議委員會 | 會長 | 會長3、學生議會3、會長派任臨時委員4 | 過半數 | 1/2 | 章程第三條 |
+"""
+
+
+def test_crisis_check_finds_all_five_gaps(tmp_path, capsys):
+    flags, _ = crisis.check(crisis.load(BAD_TABLE))
+    got = {(f.code, f.where.split("（")[0]) for f in flags}
+    assert {("B901", "公布"), ("B901", "會長"), ("B902", "同意"), ("B903", "申請書、名單"), ("B904", "評議委員會"), ("B905", "審理")} <= got
+    text = [f.text for f in flags if f.code == "B904"]
+    assert any("主席由會長擔任" in x for x in text) and any("共 10 人，會長一方有 7 人" in x and "需 6 人" in x for x in text)
+    f, o = tmp_path / "對照表.md", tmp_path / "報告.md"
+    f.write_text(BAD_TABLE, encoding="utf-8")
+    assert cli.main(["crisis", "check", "--table", str(f), "-o", str(o)]) == 1
+    report = o.read_text(encoding="utf-8")
+    assert "發現 " in report and report.count("**方案乙") >= 5 and "- [ ] 採用方案" in report and "不判斷誰對誰錯" in report
+    assert f.read_text(encoding="utf-8") == BAD_TABLE
+    assert cli.main(["crisis", "check"]) == 0
+    assert "發現 0 處缺口" in capsys.readouterr().out
+
+
+def test_one_side_can_decide_alone():
+    """情境 1 之人數：臨時委員計入時，一方單獨即可議決；不計入時，雙方各三票都能通過。"""
+    total, rows = crisis.blocs("會長3、學生議會3、會長派任臨時委員4", "過半數", "1/2")
+    assert total == 10 and crisis.need(10, "過半數") == 6 and rows == [("會長", 7, True, True), ("學生議會", 3, False, False)]
+    total, rows = crisis.blocs("會長3、學生議會3", "過半數", "1/2")
+    assert total == 6 and crisis.need(6, "過半數") == 4 and not any(alone for _, _, alone, _ in rows)
+    assert crisis.need(6, "1/2") == 3 and crisis.need(6, "過半數") > 3  # 寫「過半數」才不會兩案都通過
+    assert crisis.blocs("會長提名並經學生議會同意7", "2/3", "過半數") == (7, [])
+
+
+def _run(no, sysname="presidential", **kw):
+    from datetime import date
+    s = crisis.SCENARIOS[no]
+    t = kw.pop("table", None) or crisis.builtin(sysname)
+    return t, crisis.play(t, no, kw.pop("start", deadline.parse_date(s.default)), kw.pop("stance", {}), **kw)
+
+
+def test_dispute_and_handover_do_not_wait_for_each_other():
+    from datetime import date
+    hand = lambda r: [(x.day, x.act) for x in r["rows"] if "移交" in x.basis]
+    _, base = _run(1)
+    _, short = _run(1, judges=3)
+    _, stop = _run(1, judges=3, stop=date(2027, 6, 12))
+    _, slow = _run(1, stance={"評議委員會": "拒絕"})
+    assert base["end"]["決定爭議"] == date(2027, 6, 11) and short["end"]["決定爭議"] == date(2027, 7, 1)
+    assert hand(base) == hand(short) == hand(stop) == hand(slow) and base["last"] == date(2027, 8, 23)
+    assert not base["stuck"] and not short["stuck"] and not slow["stuck"]
+
+
+def test_stopping_without_a_decision_leaves_a_record():
+    from datetime import date
+    t, r = _run(1, judges=3, stop=date(2027, 6, 12))
+    acts = [x.act for x in r["rows"]]
+    assert "停止評議案件，未作成決定" in acts and "公告未作成決定之終結事由" in acts and any("列入第一次常會" in a for a in acts)
+    assert not any(x.day > date(2027, 6, 12) and "臨時評議委員" in x.act for x in r["rows"])
+    text = crisis.run_md(t, 1, r, date(2027, 5, 18), 21, None, "範本")
+    assert "沒有作成決定就結束；爭點仍在" in text
+    assert any("終結公告" in d for d in crisis.SCENARIOS[1].docs)
+
+
+def test_election_committee_is_filled_before_the_notice_deadline():
+    """同意期限若為三十日，補足選舉委員會晚於選舉公告最遲日七日。"""
+    t, r = _run(6)
+    assert (r["end"]["選舉公告最遲日"] - r["end"]["同意選委"]).days == 16
+    t.duties["同意選委"].days = 30
+    _, late = _run(6, table=t)
+    assert (late["end"]["選舉公告最遲日"] - late["end"]["同意選委"]).days == -7
+    assert "**來不及**" in crisis.run_md(t, 6, late, deadline.parse_date("117-03-01"), 21, None, "測試")
+
+
+def test_fallback_does_not_stop_at_one_person():
+    _, r = _run(4, stance={"學生議會": "拒絕"})
+    assert not r["stuck"] and r["rows"][-1].who == "議員連署推派之人"
+    _, r = _run(4, stance={"學生議會": "拒絕"}, seats=21, present=6)  # 未達三分之一連署
+    assert r["stuck"]
+    _, r = _run(8)
+    assert r["rows"][-1].act == "自為該機關應為之決定" and not r["stuck"]
+    _, r = _run(1, stance={"選舉委員會": "拒絕", "評議委員會": "拒絕"})
+    assert any("視為會長、副會長均出缺" in x.act for x in r["rows"]) and ("公告結果", "接手的人也不做") in r["stuck"]
+
+
+@pytest.mark.parametrize("sysname", list(crisis.SYSTEM_NAMES))
+def test_every_scenario_runs_in_every_system(sysname):
+    for no in crisis.SCENARIOS:
+        for how in crisis.STANCES:
+            t, r = _run(no, sysname, stance={k: how for k in ("會長", "學生議會", "評議委員會", "選舉委員會")}, judges=2)
+            assert r["rows"] and r["rows"] == sorted(r["rows"], key=lambda x: x.day)
+            assert how == "拒絕" or not [c for c, why in r["stuck"] if why != "刻意不設接手人"], (no, how, r["stuck"])
+            assert "一、人數" in crisis.run_md(t, no, r, r["rows"][0].day, 21, None, sysname)
+
+
+def test_crisis_table_round_trip(tmp_path):
+    t = crisis.builtin()
+    again = crisis.load(crisis.dump(t))
+    assert again.duties == t.duties and again.organs == t.organs and again.judges == t.judges
+    blank = crisis.load(crisis.dump(t, blank=True))
+    assert len(crisis.check(blank)[0]) >= len(t.duties)  # 留白就是缺口
+    with pytest.raises(SystemExit):
+        crisis.load("沒有表格")
+
+
+def test_crisis_cli_rejects_bad_input(capsys):
+    assert cli.main(["crisis", "list"]) == 0
+    assert len(capsys.readouterr().out.strip().splitlines()) == 8
+    for bad in (["run", "9"], ["run", "1", "--stance", "會長=生氣"], ["run", "1", "--start", "116-13-01"], ["run", "4", "--stop", "116-10-20"],
+                ["run", "1", "--seats", "10", "--present", "11"], ["check", "--system", "unknown"]):
+        with pytest.raises(SystemExit):
+            cli.main(["crisis", *bad])
+    assert cli.main(["crisis", "run", "1", "--start", "2027-05-18", "--stance", "會長=配合"]) == 0
+    assert "116年5月21日" in capsys.readouterr().out
+
+
+def test_bundled_crisis_runs_standalone():
+    d = ROOT / "skills/tw-sa-crisis-drill/scripts/crisis.py"
+    r = subprocess.run([sys.executable, str(d), "run", "1", "--stop", "116-06-12"], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0 and "喊停" in r.stdout
+
+
+def test_drill_dates_are_computed():
+    from datetime import date
+    rows = re.findall(r"(\d+年\d+月\d+日)<!--(\d{4}-\d\d-\d\d)\+(\d+)-->", DRILLS)
+    assert len(rows) >= 35
+    for shown, start, days in rows:
+        assert deadline.roc(deadline.within(date.fromisoformat(start), int(days))[1], False) == shown, (shown, start, days)
+    assert (date(2027, 8, 1) - date(2027, 7, 1)).days == 31
+
+
+def test_drill_structure_and_citations():
+    parts = re.split(r"^### \d+　", DRILLS, flags=re.M)
+    assert [int(n) for n in re.findall(r"^### (\d+)　", DRILLS, re.M)] == list(range(1, 9)) == list(crisis.SCENARIOS)
+    for part in parts[1:]:
+        for f in ("**情境**", "**推演**", "**處置**", "**補洞**", "**範本**"):
+            assert f in part, part[:20]
+    names = {"": "presidential", "半總統制": "semi-presidential", "議會內閣制": "cabinet", "混合制": "hybrid"}
+    laws, seen = {k: _laws(v) for k, v in names.items()}, 0
+    cells = [r.split("|")[-2] for r in DRILLS.splitlines() if r.startswith("|")]
+    for line in re.findall(r"^\*\*範本\*\*　(.+)$", DRILLS, re.M) + [c for c in cells if re.search(f"(?:{LAW_NAMES})第", c)]:
+        for piece in line.split("；"):
+            if not re.search(LAW_NAMES, piece):
+                continue
+            m = re.match(r"\s*（(.+?)）", piece)
+            # 「第五項、第六項」承前一條次
+            full = re.sub(r"(第[一二三四五六七八九十]+條)(第[一二三四五六七八九十]+項)((?:、第[一二三四五六七八九十]+項)+)",
+                          lambda k: k.group(1) + k.group(2) + "".join("、" + k.group(1) + x for x in k.group(3).split("、") if x), piece)
+            got = _cited(laws[m.group(1) if m else ""], full)
+            assert got and None not in got, piece
+            seen += len(got)
+    assert seen >= 70
+
+
+def test_real_crisis_is_anonymous():
+    """情境 1 改寫自真實事件：不得出現校名、姓名、年份、日期、連結或對話。"""
+    part = DRILLS[DRILLS.index("### 1　"):DRILLS.index("### 2　")]
+    facts = part[part.index("**情境**"):part.index("**推演**")]
+    assert not re.search(r"\d+\s*[年月]|民國|[一二三四五六七八九十]月|https?://|LINE|臉書|Dcard", facts)
+    assert not re.search(r"[\u4e00-\u9fff]{2,8}(?:大學|科大|學院|高中|高職)(?!法)|[\u4e00-\u9fff]姓", DRILLS)
+    assert "未經各方對質，不是經認定的事實" in DRILLS and "沒有作成決定；經議員勸誡後喊停" in facts
+    skill = (ROOT / "skills/tw-sa-crisis-drill/SKILL.md").read_text(encoding="utf-8")
+    assert "不判斷誰對誰錯" in skill and "只寫職務，不寫姓名" in skill
+
+
+@pytest.mark.parametrize("sysname", list(system.SYSTEMS))
+def test_gaps_found_by_drills_are_closed(sysname):
+    get = lambda n, key="charter": next(x for x in parse(scaffold.system_text(key, sysname)).articles if x.num == n).body()
+    assert "副議長出缺或逾期未辦理者" in get(19) and "七日內議決" in get(22) and "視為不同意" in get(22)
+    assert "由另一提名人自逾期之翌日起十四日內提名" in get(31) and "不得早於新任" in get(40)
+    if sysname not in ("two-branch", "assembly"):  # 二者之評議人員不由會長提名
+        assert "登記為候選人者，自登記之日起至當屆任期屆滿之日止" in get(29)
+    e = lambda n: get(n, "election")
+    assert "適用修正前之規定" in e(2) and "補正期限對同一選舉之候選人應一致" in e(12) and "他人捐贈之物資" in e(18) and "依開票紀錄公告之" in e(29)
+    j = lambda n: get(n, "adjudication")
+    assert "法規之名義，請求決定特定候選人" in j(6) and "轉送或調查該事件" in j(8) and "不視為放棄異議" in j(12) and "不得行使受爭執之職權" in j(17)
+    assert "未作成決定而終結者" in j(18) and "未檢附聲請書者" in j(19) and "自為該機關應為之決定" in j(24) and "適用修正前之規定" in j(27)
+    h = lambda n: get(n, "handover")
+    assert "通知" in h(4) and "設立人" in h(8) and "代行監交人之職務" in h(12) and "決定是否移交" in h(16) and "決議無效" in h(16)
+    assert "草案應與現行法規分開登載" in get(28, "standards")
+
+
+def test_custom_table_uses_its_own_rules(capsys):
+    """自訂對照表：不得把範本的條次當成貴會的規定；沒有期限者可以一直拖；缺漏之步驟應列出。"""
+    f = ROOT / "examples/crisis-table.md"
+    assert cli.main(["crisis", "check", "--table", str(f)]) == 1
+    assert capsys.readouterr().out.strip() == (ROOT / "examples/crisis-report.md").read_text(encoding="utf-8").strip()
+    assert cli.main(["crisis", "run", "1", "--table", str(f), "--judges", "3"]) == 0
+    out = capsys.readouterr().out
+    assert "（範本）選舉罷免法第四十條第四項" in out and "可以一直拖" in out and "沒有走完" in out
+    assert "對照表沒有下列步驟" in out and "清冊初稿" in out
+    t = crisis.load(f.read_text(encoding="utf-8"))
+    r = crisis.play(t, 1, deadline.parse_date("116-05-18"), {})
+    assert next(x for x in r["rows"] if "辦理交接" in x.act).day == deadline.within(deadline.parse_date("116-05-21"), 30)[1]
+    assert "（範本）" not in crisis.run_md(crisis.builtin(), 1, crisis.play(crisis.builtin(), 1, deadline.parse_date("116-05-18"), {}), deadline.parse_date("116-05-18"), 21, None, "範本")

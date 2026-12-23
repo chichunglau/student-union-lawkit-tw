@@ -18,6 +18,7 @@
 | 辦法、細則、規則、標準 | `skills/tw-sa-subordinate-regulation` |
 | 修正案、條文對照表、廢止 | `skills/tw-sa-amendment` |
 | 審查、找漏洞、違憲疑義、解釋爭議條文 | `skills/tw-sa-law-review` |
+| 機關停擺、互不承認、選舉爭議拖到交接期、推演最壞情形 | `skills/tw-sa-crisis-drill` |
 | 函、公告、開會通知單、簽、令、會議紀錄 | `skills/tw-sa-official-document` |
 | 評議決定書、裁定書、學生法院裁判書 | `skills/tw-sa-judgment` |
 
@@ -26,6 +27,8 @@
 使用者對某一條款有爭執，或要在兩種設計間選擇時，依 `shared/contested-clauses.md` 之方法推演：代入人數及日期，並假設義務人不配合。日期以 `python -m lawkit deadline` 計算。
 
 使用者描述已經發生的事件（款項短少、收回扣、拒絕交接、職場霸凌、有人受傷、個資外洩、聲明出錯、記者來電、贊助或募款），或詢問內部管理及公關問題時，先依 `shared/governance-scenarios.md` 之處理順序回答現在該做什麼，再談法規如何補上。涉及人身安全、犯罪或校園性別事件者，先說明移送對象及期限。同一人涉及多件事，或一件事須由數個機關處理時，先拆成表格，逐項列出認定機關、第一步及期限，不以一件事推論另一件事。
+
+使用者描述機關之間的對抗或停擺（兩人自稱會長、不公布、不提名、評議或選舉委員會組不成、拒不執行評議決定），依 `shared/crisis-drills.md` 推演：先以 `python -m lawkit crisis list` 選情境，再以 `crisis run` 排時間表；使用者有自己的法規者，先填對照表，以 `--table` 指定。爭議與交接分成兩張時間表。只寫職務，不寫姓名；不判斷誰對誰錯。
 
 起草後執行 `python -m lawkit lint <檔案或資料夾> --corpus --level info`，處理全部錯誤；警告應修正或說明保留理由。公文及裁判書執行 `python -m lawkit doc <檔案> --laws <法規資料夾>`。
 
@@ -45,7 +48,8 @@ python -m lawkit lint templates --corpus --fail-on warning
 python -m lawkit doc documents/*.md --laws templates
 ```
 
-- `lawkit/lawlint.py`、`lawkit/remedy.py`、`lawkit/lawcompare.py` 及 `lawkit/doclint.py` 會被複製到技能資料夾單獨執行，只能使用標準函式庫（輸出 .docx 除外）。
+- `lawkit/lawlint.py`、`lawkit/remedy.py`、`lawkit/lawcompare.py`、`lawkit/doclint.py`、`lawkit/deadline.py` 及 `lawkit/crisis.py` 會被複製到技能資料夾單獨執行，只能使用標準函式庫（輸出 .docx 除外）。
 - 修改 `templates/` 之條文時，檢查 `systems/*.md` 有無取代同一條次；有者一併修改。替換檔只能取代既有條次，不得增刪。
+- 修改條文之期限、條次或接手人時，同步更新 `lawkit/crisis.py` 之對照表及 `shared/crisis-drills.md`；測試會逐列核對條次及日數。
 - 新增攔截規則時，須附憲法條文、司法院解釋、憲法法庭裁判或章程依據，並同步更新 `shared/constitutional-gate.md`，且於 `lawkit/remedy.py` 列出二種以上修改方案。
 - 新增檢核規則時，同時新增會觸發及不會觸發的測試各一個。

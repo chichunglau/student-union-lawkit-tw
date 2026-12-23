@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from lawkit import doclint, remedy  # noqa: E402
+from lawkit import crisis, doclint, remedy  # noqa: E402
 from lawkit.lawlint import RULES, rules_md  # noqa: E402
 from lawkit.scaffold import TEMPLATES, system_text, union_text  # noqa: E402
 from lawkit.system import DIVISION, DIVISION_FILE, SYSTEMS, UNION, UNION_OUT  # noqa: E402
@@ -24,7 +24,8 @@ SHARED = ["workflow.md", "clarity.md", "constitutional-gate.md", "wording.md", "
 SHARED_FOR = {k: ["constitutional-gate.md", "wording.md", "legal-boundaries.md"] for k in ("tw-sa-official-document", "tw-sa-judgment")}
 # 只供部分技能使用的共用文件
 EXTRA = {"tw-sa-charter": ["governance-models.md", "contested-clauses.md"], "tw-sa-law-planner": ["governance-models.md", "contested-clauses.md", "governance-scenarios.md"],
-         "tw-sa-organization-act": ["governance-scenarios.md"], "tw-sa-law-review": ["contested-clauses.md", "governance-scenarios.md"]}
+         "tw-sa-crisis-drill": ["crisis-drills.md", "contested-clauses.md"],
+         "tw-sa-organization-act": ["governance-scenarios.md"], "tw-sa-law-review": ["contested-clauses.md", "governance-scenarios.md", "crisis-drills.md"]}
 VARIANTS = {**{k: f for k, (_, _, f) in SYSTEMS.items() if f}, DIVISION: DIVISION_FILE}
 ASSETS = {
     "tw-sa-charter": ["01-charter.md"],
@@ -34,10 +35,11 @@ ASSETS = {
     "tw-sa-finance-act": ["07-finance-act.md"],
     "tw-sa-special-act": ["08-special-act.md"],
     "tw-sa-subordinate-regulation": ["09-regulation-order.md", "14-office-rules.md", "15-equipment-loan-order.md"],
-    "tw-sa-official-document": ["letter-to-school.md", "letter-decision.md", "notice.md", "meeting.md", "memo.md", "decree.md", "minutes.md"],
+    "tw-sa-official-document": ["letter-to-school.md", "letter-decision.md", "letter-objection.md", "notice.md", "notice-closure.md", "meeting.md", "memo.md", "decree.md", "minutes.md"],
     "tw-sa-judgment": ["judgment-annul.md", "judgment-conflict.md", "ruling-dismiss.md", "ruling-provisional.md"],
+    "tw-sa-crisis-drill": ["letter-objection.md", "notice-closure.md", "ruling-provisional.md"],
 }
-SCRIPTS = {"tw-sa-law-planner": [], "tw-sa-charter": ["lawlint.py", "deadline.py"], "tw-sa-law-review": ["lawlint.py", "deadline.py"], "tw-sa-amendment": ["lawlint.py", "lawcompare.py"],
+SCRIPTS = {"tw-sa-law-planner": [], "tw-sa-charter": ["lawlint.py", "deadline.py"], "tw-sa-law-review": ["lawlint.py", "deadline.py", "crisis.py"], "tw-sa-crisis-drill": ["crisis.py", "deadline.py", "lawlint.py"], "tw-sa-amendment": ["lawlint.py", "lawcompare.py"],
            "tw-sa-official-document": ["lawlint.py", "doclint.py"], "tw-sa-judgment": ["lawlint.py", "doclint.py"]}
 
 
@@ -82,7 +84,7 @@ def bundle(d: Path) -> str:
 
 
 def remedies() -> str:
-    return remedy.table_md({c: r[1] for c, r in {**RULES, **doclint.RULES}.items()})
+    return remedy.table_md({**{c: r[1] for c, r in {**RULES, **doclint.RULES}.items()}, **crisis.FLAGS})
 
 
 def outputs() -> dict[Path, str]:

@@ -39,7 +39,9 @@ metadata:
    |---|---|
    | 函（致學校） | `assets/letter-to-school.md` |
    | 函（不利決定） | `assets/letter-decision.md` |
+   | 函（參加程序並保留異議） | `assets/letter-objection.md` |
    | 公告 | `assets/notice.md` |
+   | 公告（案件未作成決定而終結） | `assets/notice-closure.md` |
    | 開會通知單 | `assets/meeting.md` |
    | 簽 | `assets/memo.md` |
    | 令 | `assets/decree.md` |

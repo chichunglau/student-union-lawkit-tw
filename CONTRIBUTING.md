@@ -11,7 +11,7 @@
 
 | 路徑 | 性質 |
 |---|---|
-| `lawkit/` | 程式。`lawlint.py`、`lawcompare.py`、`doclint.py` 與 `remedy.py`（修改方案）放在一起即可單獨執行，只用標準函式庫 |
+| `lawkit/` | 程式。`lawlint.py`、`lawcompare.py`、`doclint.py`、`deadline.py`、`crisis.py`（憲政危機推演）與 `remedy.py`（修改方案）放在一起即可單獨執行，只用標準函式庫 |
 | `shared/` | 各技能共用之準則，唯一來源 |
 | `templates/` | 範本法規，唯一來源 |
 | `documents/` | 公文及裁判書範本，唯一來源；案情均為虛構 |
@@ -41,6 +41,10 @@ python -m lawkit lint templates --corpus --fail-on warning
 - 引用國家法令須附官方來源及查核日期。無法查證者不收錄。
 - 範本不預設特定學校的制度；有選擇空間者，寫入決策點並說明各選項後果。
 - 對政策問題保持中立。工具負責讓條文清楚，不替學生會決定立場。
+
+## 修改推演
+
+`lawkit/crisis.py` 之對照表逐列記載條次、日數及接手人。修改範本條文時一併更新；測試會到各體制的條文中核對日數是否相符。新增情境時，於 `shared/crisis-drills.md` 補上時間表，日期以 `<!--起始日+日數-->` 標記，由測試重算。真實事件不得寫出學校、姓名、年份或對話內容。
 
 ## 新增檢核規則
 

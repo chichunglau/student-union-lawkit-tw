@@ -41,7 +41,7 @@ metadata:
    程式結果須人工複核：排除誤判，並說明排除理由。
 
 2. **七問法。** 對程式抓不到的語意問題，逐條套用 `references/clarity.md` 第一節。
-3. **僵局檢查。** 對每一個「應」，假設義務人拒絕履行，看條文有無下一步。
+3. **僵局檢查。** 對每一個「應」，假設義務人拒絕履行，看條文有無下一步。審查整套法規者，依 `references/crisis-drills.md` 填對照表，並以 `python scripts/crisis.py check --table 對照表.md` 找出沒有人接手、互相等待及球員兼裁判之處。
 4. **期限演算。** 把互相銜接的期限代入一組實際日期，看有無衝突。
 5. **防違憲關卡。** 對每一條限制權利、課予義務或不利效果之條文，依 `references/constitutional-gate.md` 逐條進行五步審查，並對照 `references/legal-boundaries.md` 第三節。能執行程式者，另產生報告：
 
@@ -84,6 +84,7 @@ metadata:
 
 - `references/contested-clauses.md`：二十八項爭議條款之推演及推演方法。
 - `references/governance-scenarios.md`：二十八個治理情境之推演；審查整套法規時，任選三個情境代入，找出沒有人負責的步驟。
+- `references/crisis-drills.md`：八個憲政危機情境；機關停擺、互不承認或互相等待時使用。
 - `references/workflow.md`：共同流程、交付內容及人工檢核表。
 - `references/clarity.md`：七問法、灰色地帶對照表、歧義壓力測試。
 - `references/wording.md`：用字用語。
