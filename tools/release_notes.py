@@ -11,7 +11,7 @@ FILES = [
     ("tw-sa-law-planner", "不確定要寫哪一種，先做規劃"),
     ("tw-sa-charter", "學生會章程，含七種體制"),
     ("tw-sa-legislation-standards", "法規標準法、資訊公開及個資、職務移交"),
-    ("tw-sa-organization-act", "組織法"),
+    ("tw-sa-organization-act", "組織法、對外事務及重大事件處理法，附治理問題推演"),
     ("tw-sa-procedure-act", "議事、選舉罷免、學生代表、評議程序"),
     ("tw-sa-finance-act", "會費、預算、決算、核銷"),
     ("tw-sa-special-act", "特別法、特別條例"),

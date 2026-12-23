@@ -35,6 +35,7 @@ NAMES = {
     "職務移交通則": "handover",
     "行政中心處務規程": "office-rules",
     "器材借用辦法": "equipment",
+    "對外事務及重大事件處理法": "external",
 }
 
 _NUM = r"[一二三四五六七八九十百]+"

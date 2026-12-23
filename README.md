@@ -7,9 +7,10 @@
 「過半數同意」是議員總額的一半，還是出席議員的一半？會長收到法案後不公布也不退回，接下來怎麼辦？學生自治的爭議，多半不是有人違法，而是條文沒寫清楚。本專案提供：
 
 - **十二個 AI 撰寫技能**：章程、法規標準法、組織法、程序法、財務法、特別法、自治命令、修正案、審查、整體規劃，以及公文、裁判書。
-- **十五部互相引用的範本法規**：共三百四十二條，可直接改成貴校版本。
+- **十六部互相引用的範本法規**：共三百六十二條，可直接改成貴校版本。
 - **七種體制任選**：三權、兩權、內閣、混合、理監事、多校區聯邦、半總統，各有整套範本，並說明利弊。
 - **爭議條款推演**：二十八個常見爭議代入實際人數及日期走一遍，說明兩邊的理由及建議寫法。
+- **治理問題推演**：二十四個情境，從會長失聯、款項短少、活動受傷，到聲明寫錯、記者來電、贊助及境外參訪，說明誰在什麼時候做什麼。
 - **十一份公文及裁判書範本**：函、公告、開會通知單、簽、令、會議紀錄、評議決定書、裁定書。
 - **檢核程式**：找出灰色地帶、引用錯誤、用字錯誤及結構缺漏。不需連網，不需安裝其他套件。
 - **防違憲攔截**：有違憲疑義、牴觸章程或逾越自治權限的條文，程式拒絕輸出定稿，並提出合憲寫法。
@@ -30,7 +31,7 @@
 | 不確定從哪裡開始 | [law-planner.md](prompts/law-planner.md) |
 | 學生會章程 | [charter.md](prompts/charter.md) |
 | 法規標準法、資訊公開及個資、職務移交 | [legislation-standards.md](prompts/legislation-standards.md) |
-| 組織法 | [organization-act.md](prompts/organization-act.md) |
+| 組織法、對外事務及重大事件處理 | [organization-act.md](prompts/organization-act.md) |
 | 議事、選舉罷免、學生代表、評議程序 | [procedure-act.md](prompts/procedure-act.md) |
 | 會費、預算、核銷 | [finance-act.md](prompts/finance-act.md) |
 | 特別法、特別條例 | [special-act.md](prompts/special-act.md) |
@@ -157,7 +158,7 @@ python -m lawkit prompt charter --format openai --model 模型代號 --request "
 
 上表為 A 三權總統制；其他體制的條數相同，F 另有總章程三十二條。
 
-範本中的門檻、金額及日數是可運作的預設值，不是標準答案。章程的選項及後果見 [決策點說明](skills/tw-sa-charter/references/charter-decisions.md)；門檻、不信任、覆議、罷免、選務隸屬等爭議設計見 [爭議條款推演](shared/contested-clauses.md)；還需要哪些法規見 [法規體系表](skills/tw-sa-law-planner/references/regulation-map.md)。
+範本中的門檻、金額及日數是可運作的預設值，不是標準答案。章程的選項及後果見 [決策點說明](skills/tw-sa-charter/references/charter-decisions.md)；門檻、不信任、覆議、罷免、選務隸屬等爭議設計見 [爭議條款推演](shared/contested-clauses.md)；已經發生的事件怎麼處理，見 [治理問題推演](shared/governance-scenarios.md)；還需要哪些法規見 [法規體系表](skills/tw-sa-law-planner/references/regulation-map.md)。
 
 ## 檢核規則
 

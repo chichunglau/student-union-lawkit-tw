@@ -56,6 +56,7 @@ TEMPLATES = {
     "handover": "13-handover-act.md",
     "office-rules": "14-office-rules.md",
     "equipment": "15-equipment-loan-order.md",
+    "external": "16-external-affairs-act.md",
 }
 
 DOCUMENTS = {

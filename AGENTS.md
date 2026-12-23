@@ -11,7 +11,7 @@
 | 不確定要寫哪一種、規劃整套法規 | `skills/tw-sa-law-planner` |
 | 學生會章程 | `skills/tw-sa-charter` |
 | 法規標準法、資訊公開及個人資料保護法、職務移交通則 | `skills/tw-sa-legislation-standards` |
-| 組織法 | `skills/tw-sa-organization-act` |
+| 組織法、對外事務及重大事件處理法 | `skills/tw-sa-organization-act` |
 | 議事、選舉罷免、學生代表、評議程序 | `skills/tw-sa-procedure-act` |
 | 會費、預算、決算、核銷 | `skills/tw-sa-finance-act` |
 | 特別法、特別條例 | `skills/tw-sa-special-act` |
@@ -24,6 +24,8 @@
 撰寫章程或整套法規前，先依 `shared/governance-models.md` 確認體制。A 三權總統制之範本在 `templates/`，其他體制在 `systems/<體制>/`；不同體制之條文不得混用。
 
 使用者對某一條款有爭執，或要在兩種設計間選擇時，依 `shared/contested-clauses.md` 之方法推演：代入人數及日期，並假設義務人不配合。日期以 `python -m lawkit deadline` 計算。
+
+使用者描述已經發生的事件（款項短少、有人受傷、個資外洩、聲明出錯、記者來電、贊助或募款），或詢問內部管理及公關問題時，先依 `shared/governance-scenarios.md` 之處理順序回答現在該做什麼，再談法規如何補上。涉及人身安全、犯罪或校園性別事件者，先說明移送對象及期限。
 
 起草後執行 `python -m lawkit lint <檔案或資料夾> --corpus --level info`，處理全部錯誤；警告應修正或說明保留理由。公文及裁判書執行 `python -m lawkit doc <檔案> --laws <法規資料夾>`。
 

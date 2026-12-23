@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("doc", help="檢核公文及裁判書", add_help=False)
     sub.add_parser("deadline", help="計算「自某日之翌日起若干日內」之末日", add_help=False)
     p = sub.add_parser("new", help="由範本建立法規草案、公文或裁判書")
-    p.add_argument("kind", choices=["all", *scaffold.TEMPLATES, *scaffold.DOCUMENTS], help="類型；all 為整套十五部法規")
+    p.add_argument("kind", choices=["all", *scaffold.TEMPLATES, *scaffold.DOCUMENTS], help="類型；all 為整套十六部法規")
     p.add_argument("--school", required=True, help="學校全銜，例如「國立範例大學」")
     p.add_argument("--level", default="university", choices=list(scaffold.LEVELS), help="學制：大學、專科、高級中等學校")
     p.add_argument("--fee", type=int, default=300, help="每學期會費（元），預設 300")

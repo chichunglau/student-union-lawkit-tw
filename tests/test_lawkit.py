@@ -84,6 +84,7 @@ CASES = [
     ("L314", "會長出缺之處理，依憲政慣例辦理。", "會長出缺之處理，依組織章程第十五條規定辦理。"),
     ("L315", "候選人前一學期操行成績應達八十分以上。", "候選人應已於本校完成一學期以上之修業。"),
     ("L315", "未受小過以上處分者，得登記為候選人。", "選舉委員會不得要求候選人提出成績單或獎懲紀錄。"),
+    ("L316", "本會得對外公開募款，協助受災民眾。", "本會得協助宣傳本校辦理之賑災募款。"),
     ("L310", "補助之申請另定之。", "補助之申請期限，由行政中心以辦法定之。"),
 ]
 
@@ -150,7 +151,7 @@ def test_templates_clean_for_every_level(level, tmp_path):
     files = scaffold.create("all", "國立範例大學", level, 300, str(tmp_path))
     laws = [parse(f.read_text(encoding="utf-8"), str(f)) for f in files]
     corpus = {short_name(l.title): l for l in laws}
-    assert len(corpus) == len(scaffold.TEMPLATES) == 15
+    assert len(corpus) == len(scaffold.TEMPLATES) == 16
     for law in laws:
         assert "{{" not in "\n".join(law.lines)
         bad = [f for f in Linter(law, corpus).run() if f.severity != "提示"]
@@ -293,6 +294,9 @@ C_CASES = [
     ("C521", "候選人登記時，應提出警察刑事紀錄證明。", "選舉委員會不得要求候選人提出刑事紀錄證明。"),
     ("C521", "曾受有期徒刑以上之刑確定者，終身不得擔任會長。", "經彈劾而解除職務，自解職之翌日起未滿一年者，不得登記為候選人。"),
     ("C521", "有下列情形之一者，不得登記為候選人：\n\n一、曾犯詐欺罪經判決確定。\n\n二、未完成移交。", "有下列情形之一者，不得登記為候選人：\n\n一、經罷免而解除職務，自解職之翌日起未滿一年。\n\n二、未完成移交。"),
+    ("C522", "本會得將會員名冊提供贊助廠商。", "本會不得將會員名冊提供贊助廠商。"),
+    ("C522", "贊助契約應提供贊助者參加人之聯絡方式。", "贊助契約不得約定提供會員之個人資料。"),
+    ("C502", "本會幹部未經會長核准，不得接受媒體採訪。", "本會人員未經指定，不得以本會名義接受採訪。"),
     ("C520", "評議決定書應經會長核准後公告。", "評議決定書應於作成後七日內公告。"),
     ("C520", "會長得解散學生議會。", "會長得請求學生議會召開臨時會。"),
     ("C601", "本法優先於組織章程適用。", "本法不得牴觸組織章程。"),
@@ -534,7 +538,7 @@ def test_system_set_is_clean(sysname, level, tmp_path):
     files = _make(sysname, level, tmp_path)
     folders = sorted({f.parent for f in files})
     union = [f for f in files if f.name == system.UNION_OUT]
-    assert len(files) == (46 if sysname == "federal" else 15)
+    assert len(files) == (49 if sysname == "federal" else 16)
     for folder in folders:
         laws = [parse(f.read_text(encoding="utf-8"), str(f)) for f in dict.fromkeys([*(f for f in files if f.parent == folder), *union])]
         corpus = {short_name(l.title): l for l in laws}
@@ -755,3 +759,66 @@ def test_term_changes_do_not_benefit_incumbents(sysname):
 ])
 def test_membership_rules_do_not_overreach(text):
     assert not {"L312", "L313", "L314", "L315", "C521"} & codes(text), text
+
+
+SCENARIOS = (ROOT / "shared/governance-scenarios.md").read_text(encoding="utf-8")
+
+
+def test_scenario_dates_are_computed():
+    from datetime import date
+    rows = re.findall(r"(\d+年\d+月\d+日)<!--(\d{4}-\d\d-\d\d)\+(\d+)-->", SCENARIOS)
+    assert len(rows) >= 13
+    for shown, start, days in rows:
+        assert deadline.roc(deadline.within(date.fromisoformat(start), int(days))[1], False) == shown, (shown, start, days)
+    # 失聯：第六十一日；參訪：出發日前三十日及六十日
+    day = lambda s, n: (date.fromisoformat(s).toordinal() + n)
+    assert date.fromordinal(day("2027-10-04", 60)) == date(2027, 12, 3)
+    assert date.fromordinal(day("2027-11-30", 60)) == date(2028, 1, 29)
+    assert date.fromordinal(day("2027-11-30", 60 - 56)) == date(2027, 12, 4)
+    assert date.fromordinal(day("2028-01-24", -30)) == date(2027, 12, 25)
+    assert date.fromordinal(day("2028-01-24", -60)) == date(2027, 11, 25)
+
+
+def test_scenario_structure_and_citations():
+    heads = re.findall(r"^### (\d+)　", SCENARIOS, re.M)
+    assert [int(h) for h in heads] == list(range(1, 25))
+    for part in re.split(r"^### \d+　", SCENARIOS, flags=re.M)[1:]:
+        for field in ("**情境**", "**推演**", "**處理**", "**範本**"):
+            assert field in part, part[:20]
+    laws = {short_name(x.title): x for x in (parse(scaffold.system_text(k, "presidential")) for k in scaffold.TEMPLATES)}
+    seen = 0
+    for line in re.findall(r"^\*\*範本\*\*　(.+)$", SCENARIOS, re.M):
+        for part in line.split("；"):
+            name = next(n for n in laws if part.startswith(n))
+            law, last = laws[name], None
+            for art, par, item in re.findall(r"(?:第([一二三四五六七八九十]+)條)?(?:第([一二三四五六七八九十]+)項)?(?:第([一二三四五六七八九十]+)款)?", part):
+                if not (art or par or item):
+                    continue
+                if art:  # 「、第二項」承前一條次
+                    last = next((x for x in law.articles if x.num == cn2int(art)), None)
+                assert last, (line, art)
+                if par:
+                    assert len(last.paras) >= cn2int(par), (line, last.num, par)
+                if item:
+                    assert any(len(p.items) >= cn2int(item) for p in last.paras), (line, last.num, item)
+                seen += 1
+    assert seen >= 60
+
+
+def test_gaps_found_by_scenarios_are_closed():
+    for s in system.SYSTEMS:
+        get = lambda key, n: next(x for x in parse(scaffold.system_text(key, s)).articles if x.num == n).body()
+        assert "前後期間合併計算" in get("charter", 14), s
+        assert "計入第二十六條第二項" in get("council-procedure", 8), s
+        assert "決定停辦之期限" in get("finance", 11), s
+        assert "管理人員二人以上" in get("office-rules", 11), s
+        if s != "assembly":  # 理事會之總額另定於組織章程第十六條
+            assert "不計入組成人員總數" in get("organization", 15), s
+        ext = parse(scaffold.system_text("external", s))
+        assert len(ext.articles) == 20, s
+
+
+def test_own_corrections_do_not_trip_external_rules():
+    for text in ("本會得協助宣傳本校辦理之賑災募款。", "本會為迎新活動募款者，應先公告用途。",
+                 "由本會代為轉發贊助者之訊息。", "接受採訪之人，應載明屬個人意見。"):
+        assert not {"L316", "C522", "C502"} & codes(text), text

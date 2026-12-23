@@ -23,13 +23,13 @@ SHARED = ["workflow.md", "clarity.md", "constitutional-gate.md", "wording.md", "
 # 公文及裁判書不使用條文體例，只附需要的準則
 SHARED_FOR = {k: ["constitutional-gate.md", "wording.md", "legal-boundaries.md"] for k in ("tw-sa-official-document", "tw-sa-judgment")}
 # 只供部分技能使用的共用文件
-EXTRA = {"tw-sa-charter": ["governance-models.md", "contested-clauses.md"], "tw-sa-law-planner": ["governance-models.md", "contested-clauses.md"],
-         "tw-sa-law-review": ["contested-clauses.md"]}
+EXTRA = {"tw-sa-charter": ["governance-models.md", "contested-clauses.md"], "tw-sa-law-planner": ["governance-models.md", "contested-clauses.md", "governance-scenarios.md"],
+         "tw-sa-organization-act": ["governance-scenarios.md"], "tw-sa-law-review": ["contested-clauses.md", "governance-scenarios.md"]}
 VARIANTS = {k: f for k, (_, _, f) in SYSTEMS.items() if f}
 ASSETS = {
     "tw-sa-charter": ["01-charter.md"],
     "tw-sa-legislation-standards": ["02-legislation-standards.md", "12-information-privacy-act.md", "13-handover-act.md"],
-    "tw-sa-organization-act": ["03-organization-act.md", "10-council-organization-act.md"],
+    "tw-sa-organization-act": ["03-organization-act.md", "10-council-organization-act.md", "16-external-affairs-act.md"],
     "tw-sa-procedure-act": ["04-council-procedure-act.md", "05-election-recall-act.md", "06-adjudication-procedure-act.md", "11-student-representative-act.md"],
     "tw-sa-finance-act": ["07-finance-act.md"],
     "tw-sa-special-act": ["08-special-act.md"],

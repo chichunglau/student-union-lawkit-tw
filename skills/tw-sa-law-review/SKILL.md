@@ -82,6 +82,7 @@ metadata:
 ## 必讀
 
 - `references/contested-clauses.md`：二十八項爭議條款之推演及推演方法。
+- `references/governance-scenarios.md`：二十四個治理情境之推演；審查整套法規時，任選三個情境代入，找出沒有人負責的步驟。
 - `references/workflow.md`：共同流程、交付內容及人工檢核表。
 - `references/clarity.md`：七問法、灰色地帶對照表、歧義壓力測試。
 - `references/wording.md`：用字用語。
