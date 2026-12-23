@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from lawkit import cli, deadline, doclint, lawcompare, prompt, scaffold, system  # noqa: E402
+from lawkit import cli, deadline, doclint, lawcompare, prompt, remedy, scaffold, system  # noqa: E402
 from lawkit.lawlint import BLOCK, CONSTITUTION, JUSTIFIABLE, RULES, Linter, blocked, constitution_hits, cn2int, int2cn, lint_text, parse, short_name  # noqa: E402
 
 
@@ -87,6 +87,9 @@ CASES = [
     ("L316", "本會得對外公開募款，協助受災民眾。", "本會得協助宣傳本校辦理之賑災募款。"),
     ("C511", "幹部不得向學校檢舉本會。", "本會各機關不得因檢舉，而免除檢舉人之職務。"),
     ("L317", "行為人於七日內返還款項者，本會不予追究。", "本會與行為人和解者，不得以返還款項作為不移送之條件。"),
+    ("L318", "違反者，停止其擔任本會職務之資格二年。", "違反者，停止其擔任本會職務之資格一年。"),
+    ("L318", "屆期未返還者，停止其申請補助之資格至返還之日止。", "屆期未返還者，停止其申請補助之資格至返還之日止，最長一年。"),
+    ("L318", "罷免案通過者，被罷免人二年內不得登記為候選人。", "會計憑證應保存二年，保管人不得提前銷毀。"),
     ("L310", "補助之申請另定之。", "補助之申請期限，由行政中心以辦法定之。"),
 ]
 
@@ -153,7 +156,7 @@ def test_templates_clean_for_every_level(level, tmp_path):
     files = scaffold.create("all", "國立範例大學", level, 300, str(tmp_path))
     laws = [parse(f.read_text(encoding="utf-8"), str(f)) for f in files]
     corpus = {short_name(l.title): l for l in laws}
-    assert len(corpus) == len(scaffold.TEMPLATES) == 16
+    assert len(corpus) == len(scaffold.TEMPLATES) == 17
     for law in laws:
         assert "{{" not in "\n".join(law.lines)
         bad = [f for f in Linter(law, corpus).run() if f.severity != "提示"]
@@ -296,6 +299,21 @@ C_CASES = [
     ("C521", "候選人登記時，應提出警察刑事紀錄證明。", "選舉委員會不得要求候選人提出刑事紀錄證明。"),
     ("C521", "曾受有期徒刑以上之刑確定者，終身不得擔任會長。", "經彈劾而解除職務，自解職之翌日起未滿一年者，不得登記為候選人。"),
     ("C521", "有下列情形之一者，不得登記為候選人：\n\n一、曾犯詐欺罪經判決確定。\n\n二、未完成移交。", "有下列情形之一者，不得登記為候選人：\n\n一、經罷免而解除職務，自解職之翌日起未滿一年。\n\n二、未完成移交。"),
+    ("C521", "候選人應符合下列條件：\n\n一、無刑事紀錄。\n\n二、具有學籍。", "涉及違反刑事法律者，應移送司法警察機關。"),
+    ("C521", "違反公職人員選舉罷免法第二十六條規定者，不得登記為候選人。", "本會不準用公職人員選舉罷免法第二十六條規定。"),
+    ("C521", "未有違反重大校規或民刑法規者，得登記為候選人。", "褫奪公權尚未復權者，不得登記為候選人。"),
+    ("C523", "曾受免職、解職處分者，不得登記為候選人。", "停止資格之期間尚未屆滿者，不得登記為候選人。"),
+    ("C523", "罷免案通過者，被罷免人自解除職務之日起，不得為同一學生代表選舉候選人。", "罷免案未通過者，於被罷免人同一任期內，不得對其再提出罷免案。"),
+    ("C523", "候選人違規者，選舉委員會得撤銷其在校期間之被選舉權。", "選舉人於在學期間，每次選舉得投一票。"),
+    ("C523", "違反者，停止其擔任本會職務之資格十年。", "同一會員不得於在學期間同時擔任二項職務。"),
+    ("C523", "違反者，停止其擔任本會職務之資格至畢業為止。", "會員資格自取得學籍之日起發生，至喪失學籍之日消滅。"),
+    ("C523", "停權處分非經學生議會同意，不得恢復。", "停止資格之期間屆滿者，自翌日起當然恢復，不以任何機關同意為必要。"),
+    ("C523", "有下列情形之一者，不得登記為候選人：\n\n一、曾受免職處分。\n\n二、未完成移交。", "有下列情形之一者，不得登記為候選人：\n\n一、經罷免而解除職務，自解職之翌日起未滿一年。\n\n二、未完成移交。"),
+    ("C524", "違反本法者，開除會員資格。", "本法所稱離職，指任期屆滿、辭職、經免職或喪失會員資格。"),
+    ("C524", "違反本法者，經學生議會決議喪失會員資格。", "學生代表喪失學籍者，自喪失學籍之日起喪失代表資格。"),
+    ("C518", "本條例施行前之行為，亦適用之。", "施行前已終了之行為，不適用本法。"),
+    ("C503", "會員批評本會者，停止申請補助六個月。", "會員批評本會者，本會不得因此停止其補助。"),
+    ("C507", "調查小組得要求當事人提供手機。", "調查小組不得要求任何人提出手機、密碼或私人通訊。"),
     ("C522", "本會得將會員名冊提供贊助廠商。", "本會不得將會員名冊提供贊助廠商。"),
     ("C522", "贊助契約應提供贊助者參加人之聯絡方式。", "贊助契約不得約定提供會員之個人資料。"),
     ("C502", "本會幹部未經會長核准，不得接受媒體採訪。", "本會人員未經指定，不得以本會名義接受採訪。"),
@@ -480,7 +498,14 @@ LEGIT = """管理人員不得因留言批評本會、本會人員或其政策，
 學生議會議長出缺時，停止其主持會議之職權。
 社團經費由社團自行保管，本會不得扣留。
 會費不得用於政治活動。
-本會各機關不得以本會名義從事政治活動。""".splitlines()
+本會各機關不得以本會名義從事政治活動。
+本會機關及其帳號，於選舉期間不得支持或反對特定候選人。
+曾於最近二學年內經宣告取消資格確定者，不得登記為候選人。
+受停權處分者，於停權期間屆滿後，得登記為候選人。
+評議案件之審理期間停止進行；主任委員得延長審理期限三十日。
+會員對會長之反對票，應計入有效票。
+經免職之人員，不得再以原職務名義行文。
+行為後法規有變更者，適用行為時之規定；變更後之規定有利於行為人者，適用變更後之規定。""".splitlines()
 
 VIOLATIONS = """僑生及外籍生不具會長候選人資格。
 非本國籍學生不得參選。
@@ -502,7 +527,15 @@ VIOLATIONS = """僑生及外籍生不具會長候選人資格。
 學生議會得以決議推翻評議決定。
 學生證由活動部扣留至器材歸還為止。
 活動部得要求會員提供 LINE 對話紀錄。
-具特定政黨黨員身分者不得登記為候選人。""".splitlines()
+具特定政黨黨員身分者不得登記為候選人。
+曾經本會停止資格處分者，不得登記為候選人。
+有不良紀錄者，不得擔任本會幹部。
+經彈劾解職者，不得再任本會任何職務。
+停止資格處分期滿前，得經學生議會決議延長之。
+參選人應檢附無刑事紀錄切結書。
+經學生議會裁定褫奪選舉罷免資格者，不得參選。
+在本校就學期間，無大過以上之處分紀錄者，得登記為候選人。
+公開質疑會長之會員，取消其補助。""".splitlines()
 
 
 @pytest.mark.parametrize("text", LEGIT)
@@ -540,7 +573,7 @@ def test_system_set_is_clean(sysname, level, tmp_path):
     files = _make(sysname, level, tmp_path)
     folders = sorted({f.parent for f in files})
     union = [f for f in files if f.name == system.UNION_OUT]
-    assert len(files) == (49 if sysname == "federal" else 16)
+    assert len(files) == (52 if sysname == "federal" else 17)
     for folder in folders:
         laws = [parse(f.read_text(encoding="utf-8"), str(f)) for f in dict.fromkeys([*(f for f in files if f.parent == folder), *union])]
         corpus = {short_name(l.title): l for l in laws}
@@ -911,3 +944,120 @@ def test_elected_representatives_keep_their_votes(sysname):
     assert "報案" in get(17).paras[5].text and "錄影或監看裝置" in get(2).body()
     assert len(get(6, "handover").paras[0].items) == 9 and "會同移交人及接收人" in get(6, "handover").paras[1].text
     assert len(get(14, "information").paras[0].items) == 4
+
+
+# ---- 修改方案推薦 ----
+ALL_RULES = {**RULES, **doclint.RULES}
+
+
+def _plain_text(o):
+    t = re.sub(r"^［.+?］\s*", "", o["text"])
+    return t.replace("〔", "").replace("〕", "").replace("第○條", "第一條")
+
+
+def test_every_block_has_at_least_two_remedies():
+    blocks = {c for c, r in ALL_RULES.items() if r[0] == BLOCK}
+    assert set(remedy.REMEDIES) == blocks
+    for code in blocks:
+        opts = remedy.options(code)
+        assert 2 <= len(opts) <= len(remedy.MARKS), code
+        assert len({o["name"] for o in opts}) == len(opts), code
+        assert all(o["text"] and o["fit"] and o["cost"] for o in opts), code
+
+
+@pytest.mark.parametrize("code", sorted(remedy.REMEDIES))
+def test_remedies_pass_the_gate_themselves(code):
+    """推薦的條文本身不得再被攔截。"""
+    for source in ("", "違反第五條規定者，停止其申請補助之資格十年。", "會長曾受罷免者，不得借用器材。"):
+        for o in remedy.options(code, source):
+            law = _law(_plain_text(o) + "\n\n決定前，應給予行為人陳述意見之機會。\n\n不服者，得聲請評議。")
+            bad = [(f.code, f.excerpt) for f in Linter(law).run() if f.severity in (BLOCK, "錯誤") and f.code not in ("R001", "R005", "R007")]
+            assert not bad, (code, o["name"], bad)
+
+
+@pytest.mark.parametrize("code,source,first", [
+    ("C523", "罷免案通過者，不得為同一職務候選人。", "罷免或彈劾後定期限制"),
+    ("C523", "曾受處分者，不得擔任本會職務。", "以「尚未屆滿」取代「曾受」"),
+    ("C515", "未返還款項者，永久停止其申請補助之資格。", "停止至履行義務之日，並定上限"),
+    ("C502", "幹部未經核准，不得接受採訪。", "限於以本會名義發布"),
+    ("L301", "毀損器材者，罰款五百元。", "請求損害賠償"),
+])
+def test_recommendation_follows_the_wording(code, source, first):
+    top = remedy.options(code, source)[0]
+    assert top["name"] == first and top["why"].startswith("原文提到")
+
+
+def test_remedy_keeps_placeholders_for_people():
+    o = remedy.options("C515", "違反第五條規定者，永久停止其申請補助之資格。")
+    assert "〔違反第五條規定〕者，停止其〔申請本會補助〕之資格〔一〕年" in [x for x in o if x["name"] == "定期停止資格"][0]["text"]
+
+
+def test_gate_reports_options_and_never_edits(tmp_path, capsys):
+    src = tmp_path / "x.md"
+    text = "# 測試大學學生會測試法\n\n### 第一條（制定依據）\n\n本法依組織章程第二條規定制定之。\n\n### 第二條（內容）\n\n有下列情形之一者，不得登記為候選人：\n\n一、曾受免職處分。\n\n二、未完成移交。\n\n### 第三條（施行日期）\n\n本法自公布日施行。\n"
+    src.write_text(text, encoding="utf-8")
+    sheet = tmp_path / "核對表.md"
+    assert cli.main(["gate", str(src), "-o", str(sheet)]) == 2
+    assert "程式不會修改法規檔案" in capsys.readouterr().out
+    out = sheet.read_text(encoding="utf-8")
+    for want in ("修改方案（須人工核對）", "**方案甲", "**方案乙", "適用：", "代價：", "- [ ] 採用方案：", "核對人：", "不得登記為候選人：一、曾受免職處分"):
+        assert want in out, want
+    assert src.read_text(encoding="utf-8") == text
+    cli.main(["lint", str(src)])
+    assert "方案：甲 " in capsys.readouterr().out
+    cli.main(["lint", str(src), "--format", "json"])
+    found = [f for f in json.loads(capsys.readouterr().out)[0]["findings"] if f["severity"] == BLOCK]
+    assert found and all(f["manual_review"] and len(f["options"]) >= 2 for f in found)
+    assert cli.main(["export", str(src), "-o", str(tmp_path / "x.txt")]) == 2
+    assert "方案：甲 " in capsys.readouterr().err
+    assert cli.main(["gate", str(ROOT / "templates")]) == 0
+    assert "修改方案" not in capsys.readouterr().out
+
+
+def test_document_block_lists_options(tmp_path, capsys):
+    f = tmp_path / "d.md"
+    f.write_text((ROOT / "documents/judgment-annul.md").read_text(encoding="utf-8").replace("{{學校全銜}}學生會", "臺灣臺北地方法院"), encoding="utf-8")
+    assert cli.main(["doc", str(f)]) == 2
+    assert "方案甲" in capsys.readouterr().out
+
+
+def test_bundled_scripts_include_remedies():
+    for d in (ROOT / "skills").iterdir():
+        if (d / "scripts/lawlint.py").exists():
+            assert (d / "scripts/remedy.py").exists(), d.name
+    r = subprocess.run([sys.executable, str(ROOT / "skills/tw-sa-law-review/scripts/lawlint.py"), str(ROOT / "examples/before.md"), "--gate"],
+                       capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 2 and "人工核對：" in r.stdout
+
+
+# ---- 違規行為處理法 ----
+@pytest.mark.parametrize("sysname", list(system.SYSTEMS))
+def test_sanctions_are_bounded_everywhere(sysname):
+    get = lambda n, key="violation": next(x for x in parse(scaffold.system_text(key, sysname)).articles if x.num == n)
+    limits = [i.text.rsplit("：", 1)[1] for i in get(4).paras[0].items]
+    assert len(limits) == 6 and set(limits) == {"一年。", "六個月。", "三個月。"}
+    assert "合計不得逾一年" in get(6).paras[0].text and "當然恢復資格" in get(6).paras[1].text
+    assert "僅因未返還款項" in get(6).paras[2].text  # 分期返還不得免除侵占之停止資格
+    stay = get(7).paras[0].items[1].text
+    who = {"assembly": ("理事", "監事"), "cabinet": ("執行長", "評議委員"), "semi-presidential": ("執行長", "財務長")}.get(sysname, ("會長", "評議委員"))
+    assert all(w in stay for w in who) and "不因停止資格之決定而解除職務" in stay
+    assert "不得依本法停止資格" in get(9).paras[1].text and "三十日內改正" in get(9).paras[2].text
+    assert "不得議決停止資格" in get(15).body() and "滿一年恢復資格" in get(19).paras[0].text
+    assert "三分之二以上同意" in get(14).paras[0].items[1].text
+    assert "最長一年" in get(31, "finance").paras[0].items[3].text and "最長一年" in get(12, "handover").paras[1].text
+
+
+def test_violation_act_points_to_the_right_clauses():
+    get = lambda key, n: next(x for x in parse(scaffold.system_text(key, "presidential")).articles if x.num == n)
+    assert "不得將會員名冊" in get("information", 12).paras[1].text
+    assert "公開辱罵" in get("external", 19).paras[1].items[0].text and "要求行為人停止該行為" in get("external", 19).paras[2].text
+    assert "停止資格" in get("finance", 31).title and "未完成移交" in get("handover", 12).title
+    assert "暫時處分" in get("adjudication", 17).title
+    assert "依本會法規停止擔任本會職務之資格" in get("election", 10).paras[0].items[1].text
+
+
+def test_disguised_lifetime_types_are_anonymous():
+    body = CONTESTED[CONTESTED.index("### 21　"):CONTESTED.index("### 22　")]
+    assert "變相終身" in body and body.count("\n| ") >= 15
+    assert not re.search(r"[\u4e00-\u9fff]{2,8}(?:大學|科大|學院|專校)(?!修業|法|生)", body.replace("學生會", ""))
+    assert "二年，兩次選舉都會錯過" in body

@@ -14,8 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from lawkit import doclint  # noqa: E402
-from lawkit.lawlint import rules_md  # noqa: E402
+from lawkit import doclint, remedy  # noqa: E402
+from lawkit.lawlint import RULES, rules_md  # noqa: E402
 from lawkit.scaffold import TEMPLATES, system_text  # noqa: E402
 from lawkit.system import SYSTEMS, UNION, UNION_OUT  # noqa: E402
 
@@ -28,7 +28,7 @@ EXTRA = {"tw-sa-charter": ["governance-models.md", "contested-clauses.md"], "tw-
 VARIANTS = {k: f for k, (_, _, f) in SYSTEMS.items() if f}
 ASSETS = {
     "tw-sa-charter": ["01-charter.md"],
-    "tw-sa-legislation-standards": ["02-legislation-standards.md", "12-information-privacy-act.md", "13-handover-act.md"],
+    "tw-sa-legislation-standards": ["02-legislation-standards.md", "12-information-privacy-act.md", "13-handover-act.md", "17-violation-act.md"],
     "tw-sa-organization-act": ["03-organization-act.md", "10-council-organization-act.md", "16-external-affairs-act.md"],
     "tw-sa-procedure-act": ["04-council-procedure-act.md", "05-election-recall-act.md", "06-adjudication-procedure-act.md", "11-student-representative-act.md"],
     "tw-sa-finance-act": ["07-finance-act.md"],
@@ -72,11 +72,17 @@ def bundle(d: Path) -> str:
     for s in SHARED_FOR.get(d.name, SHARED) + EXTRA.get(d.name, []):
         parts.append(f"## 附：references/{s}\n\n" + shift(read(ROOT / "shared" / s)))
     for f in sorted((d / "references").glob("*.md")):
-        if f.name not in SHARED + EXTRA.get(d.name, []):
+        if f.name not in SHARED + EXTRA.get(d.name, []) and f.name != "remedies.md":
             parts.append(f"## 附：references/{f.name}\n\n" + shift(read(f)))
+    if d.name == "tw-sa-law-review":
+        parts.append("## 附：references/remedies.md\n\n" + shift(remedies()))
     for t in ASSETS.get(d.name, []):
         parts.append(f"## 附：assets/{t}\n\n````markdown\n" + read(asset(t)).strip() + "\n````")
     return "\n\n".join(parts) + "\n"
+
+
+def remedies() -> str:
+    return remedy.table_md({c: r[1] for c, r in {**RULES, **doclint.RULES}.items()})
 
 
 def outputs() -> dict[Path, str]:
@@ -96,9 +102,12 @@ def outputs() -> dict[Path, str]:
             out[d / "references" / s] = read(ROOT / "shared" / s)
         for t in ASSETS.get(d.name, []):
             out[d / "assets" / t] = read(asset(t))
-        for f in SCRIPTS.get(d.name, ["lawlint.py"]):
+        scripts = SCRIPTS.get(d.name, ["lawlint.py"])
+        for f in [*scripts, *(["remedy.py"] if scripts else [])]:
             out[d / "scripts" / f] = read(ROOT / "lawkit" / f)
         out[ROOT / "prompts" / f"{d.name.removeprefix('tw-sa-')}.md"] = bundle(d)
+    out[ROOT / "docs" / "remedies.md"] = remedies()
+    out[ROOT / "skills" / "tw-sa-law-review" / "references" / "remedies.md"] = remedies()
     out[ROOT / "docs" / "rules.md"] = ("# 檢核規則總表\n\n由 `python -m lawkit lint --rules` 產生。「錯誤」表示條文無法運作或超出自治權限；"
                                        "「警告」表示容易發生爭議；「提示」供參考。"
                                        "「攔截」表示有違憲疑義、牴觸章程或逾越自治權限，改寫前不得輸出定稿。\n\n" + rules_md() + "\n" + doclint.rules_md())

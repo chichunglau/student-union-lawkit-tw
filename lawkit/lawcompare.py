@@ -16,9 +16,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 try:
+    from . import remedy
     from .lawlint import Article, Law, blocked, int2cn, parse, short_name
 except ImportError:  # 於技能資料夾內單獨執行
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import remedy
     from lawlint import Article, Law, blocked, int2cn, parse, short_name
 
 NOTE = "【請補充修正理由】"
@@ -213,7 +215,9 @@ def load_charter(path: str | None) -> dict[str, Law]:
 def refusal(stops: list) -> str:
     out = [f"⛔ 已攔截，未輸出檔案：{len(stops)} 項違憲疑義、牴觸章程或逾越自治權限。"]
     for f in stops:
-        out += [f"  {f.code} {f.article}（第 {f.line} 行）：{f.message}", f"      原文：{f.excerpt}", f"      {f.suggestion}"]
+        out += [f"  {f.code} {f.article}（第 {f.line} 行）：{f.message}", f"      原文：{f.excerpt}", f"      {f.suggestion}",
+                f"      方案：{remedy.brief(f.code, f.excerpt)}"]
+    out.append("各方案全文及人工核對表：python -m lawkit gate <法規檔案>。")
     out.append("改寫後重新執行；僅供內部討論者，加上 --draft，標題會註明未通過合憲性檢核。")
     return "\n".join(out)
 

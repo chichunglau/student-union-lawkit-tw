@@ -21,9 +21,11 @@ from dataclasses import asdict
 from pathlib import Path
 
 try:
+    from . import remedy
     from .lawlint import BLOCK, ERROR, INFO, RULES as LAW_RULES, WARN, Article, Finding, Law, Linter, Para, SEV_ORDER, cn2int, collect, constitution_hits, int2cn, parse, short_name
 except ImportError:  # 於技能資料夾內單獨執行
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import remedy
     from lawlint import BLOCK, ERROR, INFO, RULES as LAW_RULES, WARN, Article, Finding, Law, Linter, Para, SEV_ORDER, cn2int, collect, constitution_hits, int2cn, parse, short_name
 
 TYPES = {"letter": "函", "notice": "公告", "meeting": "開會通知單", "memo": "簽", "decree": "令", "minutes": "會議紀錄",
@@ -296,7 +298,7 @@ def export(src: str, out: str, draft: bool = False) -> tuple[int, str]:
     if stops and not draft:
         msg = [f"⛔ 已攔截，未輸出檔案：{len(stops)} 項。"]
         for f in stops:
-            msg += [f"  {f.code} {f.article}（第 {f.line} 行）：{f.message}", f"      原文：{f.excerpt}", f"      {f.suggestion}"]
+            msg += [f"  {f.code} {f.article}（第 {f.line} 行）：{f.message}", f"      原文：{f.excerpt}", f"      {f.suggestion}", f"      方案：{remedy.brief(f.code, f.excerpt)}"]
         return 2, "\n".join(msg + ["改寫後重新執行；僅供內部討論者，加上 --draft。"])
     rows, o = _plain(doc, bool(stops)), Path(out)
     if o.suffix == ".docx":
@@ -373,11 +375,14 @@ def main(argv: list[str] | None = None) -> int:
         worst = min([worst] + [SEV_ORDER[f.severity] for f in fs])
         shown = [f for f in fs if SEV_ORDER[f.severity] <= keep]
         if ns.format == "json":
-            records.append({"path": p, "title": doc.title, "type": doc.type, "findings": [asdict(f) for f in shown]})
+            records.append({"path": p, "title": doc.title, "type": doc.type, "findings": [
+                dict(asdict(f), options=remedy.options(f.code, f.excerpt), manual_review=True) if f.severity == BLOCK else asdict(f) for f in shown]})
             continue
         print(f"■ {doc.title}（{TYPES[doc.type]}）{p}")
         for f in shown:
             print(f"  [{f.severity}] {f.code} 第 {f.line} 行 {f.article}：{f.message}\n      原文：{f.excerpt}\n      建議：{f.suggestion}")
+            for o in remedy.options(f.code, f.excerpt) if f.severity == BLOCK else []:
+                print(f"      方案{o['mark']}　{o['name']}：{o['text']}　適用：{o['fit']}。代價：{o['cost']}。（須人工核對）")
         n = {s: sum(f.severity == s for f in fs) for s in (BLOCK, ERROR, WARN, INFO)}
         print(f"  小計：攔截 {n[BLOCK]}、錯誤 {n[ERROR]}、警告 {n[WARN]}、提示 {n[INFO]}")
     if records:

@@ -10,7 +10,7 @@
 |---|---|
 | 不確定要寫哪一種、規劃整套法規 | `skills/tw-sa-law-planner` |
 | 學生會章程 | `skills/tw-sa-charter` |
-| 法規標準法、資訊公開及個人資料保護法、職務移交通則 | `skills/tw-sa-legislation-standards` |
+| 法規標準法、資訊公開及個人資料保護法、職務移交通則、違規行為處理法（懲處、停權） | `skills/tw-sa-legislation-standards` |
 | 組織法、對外事務及重大事件處理法 | `skills/tw-sa-organization-act` |
 | 議事、選舉罷免、學生代表、評議程序 | `skills/tw-sa-procedure-act` |
 | 會費、預算、決算、核銷 | `skills/tw-sa-finance-act` |
@@ -29,13 +29,13 @@
 
 起草後執行 `python -m lawkit lint <檔案或資料夾> --corpus --level info`，處理全部錯誤；警告應修正或說明保留理由。公文及裁判書執行 `python -m lawkit doc <檔案> --laws <法規資料夾>`。
 
-交付前執行 `python -m lawkit gate <法規資料夾>`。結束碼為 2 時，不得交付定稿；依 `shared/constitutional-gate.md` 說明原因並提出合憲寫法。不得以換句話說、拆條或 `--draft` 規避。
+交付前執行 `python -m lawkit gate <法規資料夾>`。結束碼為 2 時，不得交付定稿；依 `shared/constitutional-gate.md` 說明原因，把報告所列修改方案（條文、適用、代價）交給使用者選擇；使用者核對並決定前，不得自行替換條文。不得以換句話說、拆條或 `--draft` 規避。
 
 不得虛構法條、解釋、判決、學校規定、文號或日期。
 
 ## 修改本專案時
 
-- `shared/`、`templates/`、`documents/`、`lawkit/` 及 `systems/*.md` 是唯一來源。`skills/*/references/` 之共用檔、`skills/*/assets/`、`skills/*/scripts/`、`prompts/`（`compact.md` 與 `mini.md` 除外）、`systems/<體制>/` 及 `docs/rules.md` 由程式產生，不直接編輯。
+- `shared/`、`templates/`、`documents/`、`lawkit/` 及 `systems/*.md` 是唯一來源。`skills/*/references/` 之共用檔、`skills/*/assets/`、`skills/*/scripts/`、`prompts/`（`compact.md` 與 `mini.md` 除外）、`systems/<體制>/` 、`docs/rules.md` 及 `docs/remedies.md` 由程式產生，不直接編輯。
 - 修改後依序執行：
 
 ```
@@ -45,7 +45,7 @@ python -m lawkit lint templates --corpus --fail-on warning
 python -m lawkit doc documents/*.md --laws templates
 ```
 
-- `lawkit/lawlint.py`、`lawkit/lawcompare.py` 及 `lawkit/doclint.py` 會被複製到技能資料夾單獨執行，只能使用標準函式庫（輸出 .docx 除外）。
+- `lawkit/lawlint.py`、`lawkit/remedy.py`、`lawkit/lawcompare.py` 及 `lawkit/doclint.py` 會被複製到技能資料夾單獨執行，只能使用標準函式庫（輸出 .docx 除外）。
 - 修改 `templates/` 之條文時，檢查 `systems/*.md` 有無取代同一條次；有者一併修改。替換檔只能取代既有條次，不得增刪。
-- 新增攔截規則時，須附憲法條文、司法院解釋、憲法法庭裁判或章程依據，並同步更新 `shared/constitutional-gate.md`。
+- 新增攔截規則時，須附憲法條文、司法院解釋、憲法法庭裁判或章程依據，並同步更新 `shared/constitutional-gate.md`，且於 `lawkit/remedy.py` 列出二種以上修改方案。
 - 新增檢核規則時，同時新增會觸發及不會觸發的測試各一個。

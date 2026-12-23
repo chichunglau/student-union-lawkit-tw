@@ -11,14 +11,14 @@
 
 | 路徑 | 性質 |
 |---|---|
-| `lawkit/` | 程式。`lawlint.py`、`lawcompare.py`、`doclint.py` 可單獨執行，只用標準函式庫 |
+| `lawkit/` | 程式。`lawlint.py`、`lawcompare.py`、`doclint.py` 與 `remedy.py`（修改方案）放在一起即可單獨執行，只用標準函式庫 |
 | `shared/` | 各技能共用之準則，唯一來源 |
 | `templates/` | 範本法規，唯一來源 |
 | `documents/` | 公文及裁判書範本，唯一來源；案情均為虛構 |
 | `skills/*/SKILL.md` | 各技能之工作指示 |
 | `skills/*/references/` | 共用準則之副本，及該技能專屬指引 |
 | `prompts/compact.md`、`mini.md` | 手寫之精簡版 |
-| `prompts/` 其餘檔案、`docs/rules.md` | 由程式產生 |
+| `prompts/` 其餘檔案、`docs/rules.md`、`docs/remedies.md` | 由程式產生 |
 
 修改 `shared/`、`templates/`、`documents/` 或 `lawkit/` 後，執行 `python tools/build.py` 更新副本。
 
@@ -46,5 +46,5 @@ python -m lawkit lint templates --corpus --fail-on warning
 
 1. 在 `lawlint.py` 的 `RULES` 登錄代碼、等級、名稱及理由。
 2. 在 `tests/test_lawkit.py` 的 `CASES` 加入會觸發及不會觸發的條文各一。
-3. 攔截規則另須附官方依據，並在 `shared/constitutional-gate.md` 補上合憲寫法；於 `LEGIT` 加入容易誤判的正當條文。
-4. 十六部範本及 `systems/` 各體制不得因此產生新的錯誤或警告；有的話，先判斷是範本的問題還是規則的誤判。
+3. 攔截規則另須附官方依據，並在 `shared/constitutional-gate.md` 補上合憲寫法；於 `LEGIT` 加入容易誤判的正當條文；並於 `lawkit/remedy.py` 列出二種以上修改方案，方案本身須通過檢核。
+4. 十七部範本及 `systems/` 各體制不得因此產生新的錯誤或警告；有的話，先判斷是範本的問題還是規則的誤判。

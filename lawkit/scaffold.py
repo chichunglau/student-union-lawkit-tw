@@ -57,6 +57,7 @@ TEMPLATES = {
     "office-rules": "14-office-rules.md",
     "equipment": "15-equipment-loan-order.md",
     "external": "16-external-affairs-act.md",
+    "violation": "17-violation-act.md",
 }
 
 DOCUMENTS = {
