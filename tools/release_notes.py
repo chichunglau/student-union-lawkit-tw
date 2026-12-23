@@ -18,6 +18,7 @@ FILES = [
     ("tw-sa-subordinate-regulation", "辦法、細則、規則"),
     ("tw-sa-amendment", "修正案及條文對照表"),
     ("tw-sa-crisis-drill", "憲政危機推演：斷點體檢、逐日時間表、處置及修法方案"),
+    ("tw-sa-rights-case", "學權案件經手：分流、申訴末日、受理通知、轉送函及結案通知"),
     ("tw-sa-law-review", "審查現有條文，含防違憲關卡及修改方案"),
     ("tw-sa-official-document", "函、公告、開會通知單、簽、令、會議紀錄"),
     ("tw-sa-judgment", "評議決定書、裁定書"),

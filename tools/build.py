@@ -21,15 +21,15 @@ from lawkit.system import DIVISION, DIVISION_FILE, SYSTEMS, UNION, UNION_OUT  # 
 
 SHARED = ["workflow.md", "clarity.md", "constitutional-gate.md", "wording.md", "format.md", "legal-boundaries.md"]
 # 公文及裁判書不使用條文體例，只附需要的準則
-SHARED_FOR = {k: ["constitutional-gate.md", "wording.md", "legal-boundaries.md"] for k in ("tw-sa-official-document", "tw-sa-judgment")}
+SHARED_FOR = {k: ["constitutional-gate.md", "wording.md", "legal-boundaries.md"] for k in ("tw-sa-official-document", "tw-sa-judgment", "tw-sa-rights-case")}
 # 只供部分技能使用的共用文件
 EXTRA = {"tw-sa-charter": ["governance-models.md", "contested-clauses.md"], "tw-sa-law-planner": ["governance-models.md", "contested-clauses.md", "governance-scenarios.md"],
-         "tw-sa-crisis-drill": ["crisis-drills.md", "contested-clauses.md"],
+         "tw-sa-crisis-drill": ["crisis-drills.md", "contested-clauses.md"], "tw-sa-rights-case": ["rights-case-guide.md"],
          "tw-sa-organization-act": ["governance-scenarios.md"], "tw-sa-law-review": ["contested-clauses.md", "governance-scenarios.md", "crisis-drills.md"]}
 VARIANTS = {**{k: f for k, (_, _, f) in SYSTEMS.items() if f}, DIVISION: DIVISION_FILE}
 ASSETS = {
     "tw-sa-charter": ["01-charter.md"],
-    "tw-sa-legislation-standards": ["02-legislation-standards.md", "12-information-privacy-act.md", "13-handover-act.md", "17-violation-act.md"],
+    "tw-sa-legislation-standards": ["02-legislation-standards.md", "12-information-privacy-act.md", "13-handover-act.md", "17-violation-act.md", "18-rights-case-act.md"],
     "tw-sa-organization-act": ["03-organization-act.md", "10-council-organization-act.md", "16-external-affairs-act.md"],
     "tw-sa-procedure-act": ["04-council-procedure-act.md", "05-election-recall-act.md", "06-adjudication-procedure-act.md", "11-student-representative-act.md"],
     "tw-sa-finance-act": ["07-finance-act.md"],
@@ -38,9 +38,10 @@ ASSETS = {
     "tw-sa-official-document": ["letter-to-school.md", "letter-decision.md", "letter-objection.md", "notice.md", "notice-closure.md", "meeting.md", "memo.md", "decree.md", "minutes.md"],
     "tw-sa-judgment": ["judgment-annul.md", "judgment-conflict.md", "ruling-dismiss.md", "ruling-provisional.md"],
     "tw-sa-crisis-drill": ["letter-objection.md", "notice-closure.md", "ruling-provisional.md"],
+    "tw-sa-rights-case": ["18-rights-case-act.md", "rights-receipt.md", "rights-transfer.md", "rights-closure.md"],
 }
 SCRIPTS = {"tw-sa-law-planner": [], "tw-sa-charter": ["lawlint.py", "deadline.py"], "tw-sa-law-review": ["lawlint.py", "deadline.py", "crisis.py"], "tw-sa-crisis-drill": ["crisis.py", "deadline.py", "lawlint.py"], "tw-sa-amendment": ["lawlint.py", "lawcompare.py"],
-           "tw-sa-official-document": ["lawlint.py", "doclint.py"], "tw-sa-judgment": ["lawlint.py", "doclint.py"]}
+           "tw-sa-official-document": ["lawlint.py", "doclint.py"], "tw-sa-rights-case": ["deadline.py", "lawlint.py", "doclint.py"], "tw-sa-judgment": ["lawlint.py", "doclint.py"]}
 
 
 def asset(name: str) -> Path:

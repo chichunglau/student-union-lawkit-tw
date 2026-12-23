@@ -1037,11 +1037,12 @@ class Linter:
         self._charter()
         self._scope()
         self._due_process()
+        own = re.sub(r"(?:本校|學校)(?:學生)?申訴評議委員會", "", self.full)  # 學校設置者，與本會評議機關不同
         for concept, names in SYNONYMS:
             found = []
             for n in names:
                 others = [o for o in names if o != n and n in o]
-                txt = self.full
+                txt = own
                 for o in others:
                     txt = txt.replace(o, "")
                 if n in txt:

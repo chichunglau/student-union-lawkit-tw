@@ -56,7 +56,7 @@ metadata:
 |---|---|---|
 | 規範「學生會是什麼、權力怎麼分」 | 章程 | `tw-sa-charter` |
 | 規範「法規怎麼制定、生效、解釋」 | 法規標準法 | `tw-sa-legislation-standards` |
-| 規範資訊公開、個人資料或職務移交 | 共通性法律 | `tw-sa-legislation-standards` |
+| 規範資訊公開、個人資料、職務移交、違規處理或學權案件程序 | 共通性法律 | `tw-sa-legislation-standards` |
 | 規範「某機關設哪些單位、置哪些人、做什麼」 | 組織法 | `tw-sa-organization-act` |
 | 規範「依什麼步驟作成決定」 | 程序法 | `tw-sa-procedure-act` |
 | 規範「錢怎麼收、怎麼花、怎麼查」 | 財務法 | `tw-sa-finance-act` |
@@ -67,6 +67,7 @@ metadata:
 | 不是法規，而是函、公告、通知、簽、令或會議紀錄 | 公文 | `tw-sa-official-document` |
 | 對具體爭議作成決定 | 裁判書 | `tw-sa-judgment` |
 | 機關停擺、互不承認、選舉爭議拖到交接期 | 憲政危機推演 | `tw-sa-crisis-drill` |
+| 正在處理某位同學的投訴或申訴 | 學權案件經手 | `tw-sa-rights-case` |
 
 「特別法」是相對概念。先指出它要排除哪一部普通法的哪一條；指不出來，就是一般法律。
 

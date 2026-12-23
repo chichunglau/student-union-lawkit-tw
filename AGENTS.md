@@ -10,7 +10,7 @@
 |---|---|
 | 不確定要寫哪一種、規劃整套法規 | `skills/tw-sa-law-planner` |
 | 學生會章程 | `skills/tw-sa-charter` |
-| 法規標準法、資訊公開及個人資料保護法、職務移交通則、違規行為處理法（懲處、停權） | `skills/tw-sa-legislation-standards` |
+| 法規標準法、資訊公開及個人資料保護法、職務移交通則、違規行為處理法（懲處、停權）、學生權益案件處理通則 | `skills/tw-sa-legislation-standards` |
 | 組織法、對外事務及重大事件處理法 | `skills/tw-sa-organization-act` |
 | 議事、選舉罷免、學生代表、評議程序 | `skills/tw-sa-procedure-act` |
 | 會費、預算、決算、核銷 | `skills/tw-sa-finance-act` |
@@ -19,6 +19,7 @@
 | 修正案、條文對照表、廢止 | `skills/tw-sa-amendment` |
 | 審查、找漏洞、違憲疑義、解釋爭議條文 | `skills/tw-sa-law-review` |
 | 機關停擺、互不承認、選舉爭議拖到交接期、推演最壞情形 | `skills/tw-sa-crisis-drill` |
+| 經手同學的投訴或申訴、計算申訴末日、受理通知、轉送學校、結案 | `skills/tw-sa-rights-case` |
 | 函、公告、開會通知單、簽、令、會議紀錄 | `skills/tw-sa-official-document` |
 | 評議決定書、裁定書、學生法院裁判書 | `skills/tw-sa-judgment` |
 
@@ -29,6 +30,8 @@
 使用者描述已經發生的事件（款項短少、收回扣、拒絕交接、職場霸凌、有人受傷、個資外洩、聲明出錯、記者來電、贊助或募款），或詢問內部管理及公關問題時，先依 `shared/governance-scenarios.md` 之處理順序回答現在該做什麼，再談法規如何補上。涉及人身安全、犯罪或校園性別事件者，先說明移送對象及期限。同一人涉及多件事，或一件事須由數個機關處理時，先拆成表格，逐項列出認定機關、第一步及期限，不以一件事推論另一件事。
 
 使用者描述機關之間的對抗或停擺（兩人自稱會長、不公布、不提名、評議或選舉委員會組不成、拒不執行評議決定、議長濫權或資格不明、一再選不出會長、議員人數不足、不送預算案、校方宣告選舉無效、宣告解散），依 `shared/crisis-drills.md` 推演：先以 `python -m lawkit crisis list` 選情境，再以 `crisis run` 排時間表；使用者有自己的法規者，先填對照表，以 `--table` 指定。爭議與交接分成兩張時間表。只寫職務，不寫姓名；不判斷誰對誰錯。
+
+使用者正在處理某一位同學的投訴或申訴時，依 `shared/rights-case-guide.md`：先問有沒有人有危險，再問當事人哪一天收到學校通知，以 `python -m lawkit deadline <日期> 30` 計算申訴末日，並與學校預計回復之日期比較。各校申訴規定可能不同，計算結果須標明請其核對。校園性別事件及校園霸凌只協助移送，不設計訪談題目、不要求證據。文書以案件編號代替姓名。
 
 起草後執行 `python -m lawkit lint <檔案或資料夾> --corpus --level info`，處理全部錯誤；警告應修正或說明保留理由。公文及裁判書執行 `python -m lawkit doc <檔案> --laws <法規資料夾>`。
 

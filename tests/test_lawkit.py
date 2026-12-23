@@ -165,7 +165,7 @@ def test_templates_clean_for_every_level(level, tmp_path):
     files = scaffold.create("all", "國立範例大學", level, 300, str(tmp_path))
     laws = [parse(f.read_text(encoding="utf-8"), str(f)) for f in files]
     corpus = {short_name(l.title): l for l in laws}
-    assert len(corpus) == len(scaffold.TEMPLATES) == 17
+    assert len(corpus) == len(scaffold.TEMPLATES) == 18
     for law in laws:
         assert "{{" not in "\n".join(law.lines)
         bad = [f for f in Linter(law, corpus).run() if f.severity != "提示"]
@@ -229,7 +229,7 @@ def test_compact_prompt_fits_small_limits():
 
 def test_skill_frontmatter_and_links():
     dirs = [p.parent for p in (ROOT / "skills").glob("*/SKILL.md")]
-    assert len(dirs) == 13
+    assert len(dirs) == 14
     for d in dirs:
         t = (d / "SKILL.md").read_text(encoding="utf-8")
         name = re.search(r"^name: (.+)$", t, re.M).group(1)
@@ -584,7 +584,7 @@ def test_system_set_is_clean(sysname, level, tmp_path):
     files = _make(sysname, level, tmp_path)
     folders = sorted({f.parent for f in files})
     union = [f for f in files if f.name == system.UNION_OUT]
-    assert len(files) == (52 if sysname.startswith("federal") else 17)
+    assert len(files) == (55 if sysname.startswith("federal") else 18)
     for folder in folders:
         laws = [parse(f.read_text(encoding="utf-8"), str(f)) for f in dict.fromkeys([*(f for f in files if f.parent == folder), *union])]
         corpus = {short_name(l.title): l for l in laws}
@@ -1515,3 +1515,107 @@ def test_custom_table_uses_its_own_rules(capsys):
     r = crisis.play(t, 1, deadline.parse_date("116-05-18"), {})
     assert next(x for x in r["rows"] if "辦理交接" in x.act).day == deadline.within(deadline.parse_date("116-05-21"), 30)[1]
     assert "（範本）" not in crisis.run_md(crisis.builtin(), 1, crisis.play(crisis.builtin(), 1, deadline.parse_date("116-05-18"), {}), deadline.parse_date("116-05-18"), 21, None, "範本")
+
+
+# ---- 學權案件 ----
+RIGHTS = (ROOT / "shared/rights-case-guide.md").read_text(encoding="utf-8")
+
+
+def test_rights_dates_are_computed():
+    from datetime import date
+    rows = re.findall(r"(\d+年\d+月\d+日)<!--(\d{4}-\d\d-\d\d)\+(\d+)-->", RIGHTS)
+    assert len(rows) >= 18
+    for shown, start, days in rows:
+        assert deadline.roc(deadline.within(date.fromisoformat(start), int(days))[1], False) == shown, (shown, start, days)
+    for shown, end, days in (("117年2月27日以前", date(2028, 3, 8), 10), ("116年10月24日以前", date(2027, 11, 3), 10), ("117年8月1日以前", date(2028, 8, 11), 10), ("117年7月24日以前", date(2028, 7, 31), 7)):
+        assert f"| {shown} |" in RIGHTS and deadline.roc(date.fromordinal(end.toordinal() - days), False) + "以前" == shown
+    assert (date(2028, 3, 8) - date(2028, 3, 3)).days == 5 and "只剩五日" in RIGHTS
+    assert date(2027, 11, 3) < date(2027, 11, 5)  # 第二次回復期限晚於申訴末日
+
+
+def test_rights_structure_and_citations():
+    heads = re.findall(r"^### (\d+)　", RIGHTS, re.M)
+    assert heads == list("123456")
+    for part in re.split(r"^### \d+　", RIGHTS, flags=re.M)[1:]:
+        for field in ("**情境**", "**推演**", "**處理**", "**範本**"):
+            assert field in part, part[:20]
+    laws = {short_name(x.title): x for x in (parse(scaffold.system_text(k, "presidential")) for k in scaffold.TEMPLATES)}
+    lines = re.findall(r"^\*\*範本\*\*　(.+)$", RIGHTS, re.M)
+    lines += ["學生權益案件處理通則" + x for x in re.findall(r"^\|[^|]+\|[^|]+\| (第.+條.*) \|$", RIGHTS, re.M)]
+    assert len(lines) == 16
+    seen, law, last = 0, None, None
+    for line in lines:
+        for part in re.split("[；]", line):
+            law = laws[next((n for n in laws if part.startswith(n)), short_name(law.title) if law else None)]
+            for art, par, item in re.findall(r"(?:第([一二三四五六七八九十]+)條)?(?:第([一二三四五六七八九十]+)項)?(?:第([一二三四五六七八九十]+)款)?", part):
+                if not (art or par or item):
+                    continue
+                if art:
+                    last = next((x for x in law.articles if x.num == cn2int(art)), None)
+                assert last, (line, art)
+                if par:
+                    assert len(last.paras) >= cn2int(par), (line, last.num, par)
+                if item:
+                    assert len(last.paras[cn2int(par) - 1].items) >= cn2int(item), (line, last.num, item)
+                seen += 1
+    assert seen >= 35
+
+
+def test_rights_levels_are_not_mixed():
+    row = lambda k: next(l for l in RIGHTS.splitlines() if l.startswith(f"| {k} |")).split("|")[2:4]
+    assert "十日內" in row("非因自己的事由遲誤")[0] and "二十日內" in row("非因自己的事由遲誤")[1]
+    assert "訴願" in row("不服評議決定")[0] and "再申訴" in row("不服評議決定")[1] and "訴願" not in row("不服評議決定")[1]
+    assert "處理原則" in row("依據")[0] and "處理原則" not in row("依據")[1]
+
+
+@pytest.mark.parametrize("sysname", ["presidential", *VARIANTS])
+def test_rights_act_closes_the_four_gaps(sysname):
+    get = lambda n, key="rights": next(x for x in parse(scaffold.system_text(key, sysname)).articles if x.num == n).body()
+    assert len(parse(scaffold.system_text("rights", sysname)).articles) == 24
+    # 一、告知申訴末日，且提醒不等學校
+    assert "申訴末日" in get(10) and "三日內" in get(10) and "不因本校尚未回復而延後" in get(14)
+    assert "學生權益案件處理通則" in get(8, "office-rules") and "十四日內，以書面答復" not in get(8, "office-rules")
+    # 二、對象是承辦部門或首長時換人
+    assert "由議長指定" in get(4) and "受指定人適用" in get(4)
+    if sysname in ("cabinet", "semi-presidential"):
+        assert "由執行長指定其他部部長" in get(4) and "副會長" in get(4)
+    if sysname == "assembly":
+        assert "理事" in get(4) and "指定會員代表一人" in get(4)
+    # 三、經手者迴避，並向議會報告
+    assert "不得參與同一案件之學校申訴評議" in get(11) and "曾承辦學生權益案件者" in get(11, "representative")
+    assert "十四日前" in get(21) and "足以識別當事人之資料" in get(21)
+    # 四、主動提供之醫療資料
+    assert "主動提供特種資料" in get(11, "information") and "三日內返還或刪除" in get(11, "information") and "第十一條第三項" in get(18, "information") and "第十一條第三項" in get(18)
+    # 性別事件及霸凌只移送
+    assert "二十四小時內" in get(8) and "不得自行訪談、調查、調解" in get(8)
+    # 移送不需同意；一般轉送須同意，未同意者改為反映制度問題；每種案件都能結案
+    assert "不適用第十三條第一項規定" in get(8) and "未取得同意者" in get(13) and "逾三十日仍未回復" in get(19) and "由副議長" in get(4)
+
+
+def test_rights_term_is_consistent():
+    for f in [*(ROOT / "templates").glob("*.md"), *(ROOT / "shared").glob("*.md"), *(ROOT / "documents").glob("*.md")]:
+        assert "會員權益案件" not in f.read_text(encoding="utf-8"), f.name
+
+
+def test_school_committee_is_not_a_synonym():
+    head = "# 甲大學學生會測試法\n\n### 第一條（申訴）\n\n"
+    same = head + "會員得向評議委員會聲請評議，或向本校學生申訴評議委員會提起申訴。\n"
+    mixed = head + "會員得向評議委員會聲請評議；申訴評議委員會應於三十日內決定。\n"
+    assert "A117" not in {f.code for f in lint_text(same)[1]}
+    assert "A117" in {f.code for f in lint_text(mixed)[1]}
+
+
+def test_rights_forms_keep_identity_out():
+    for key in ("rights-receipt", "rights-transfer", "rights-closure"):
+        text = (ROOT / "documents" / scaffold.DOCUMENTS[key]).read_text(encoding="utf-8")
+        assert "案件編號權字第" in text or "案件權字第" in text, key
+        assert not re.search(r"^受文者：○○○|學號：|系級：", text, re.M), key
+    receipt = (ROOT / "documents/rights-receipt.md").read_text(encoding="utf-8")
+    assert "不視為提起學校申訴" in receipt and "末日為民國" in receipt and "書面同意" in receipt
+    assert "本函不是學生申訴書" in (ROOT / "documents/rights-transfer.md").read_text(encoding="utf-8")
+
+
+def test_rights_skill_does_not_investigate():
+    skill = (ROOT / "skills/tw-sa-rights-case/SKILL.md").read_text(encoding="utf-8")
+    assert "只協助移送，不協助調查" in skill and "請核對貴校學生申訴規定" in skill and "不協助找出申訴人" in skill
+    assert "不請她把照片傳過來" in RIGHTS and "不等於向學校申訴" in RIGHTS

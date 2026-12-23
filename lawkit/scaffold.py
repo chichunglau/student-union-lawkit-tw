@@ -58,12 +58,16 @@ TEMPLATES = {
     "equipment": "15-equipment-loan-order.md",
     "external": "16-external-affairs-act.md",
     "violation": "17-violation-act.md",
+    "rights": "18-rights-case-act.md",
 }
 
 DOCUMENTS = {
     "letter": "letter-to-school.md",
     "letter-decision": "letter-decision.md",
     "letter-objection": "letter-objection.md",
+    "rights-receipt": "rights-receipt.md",
+    "rights-transfer": "rights-transfer.md",
+    "rights-closure": "rights-closure.md",
     "notice": "notice.md",
     "notice-closure": "notice-closure.md",
     "meeting": "meeting.md",

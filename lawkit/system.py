@@ -39,6 +39,7 @@ NAMES = {
     "器材借用辦法": "equipment",
     "對外事務及重大事件處理法": "external",
     "違規行為處理法": "violation",
+    "學生權益案件處理通則": "rights",
 }
 
 _KEYS = {**NAMES, "總章程": "union"}  # 總章程為獨立文件，不列入各體制共通之法規
