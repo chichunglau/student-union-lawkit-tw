@@ -88,3 +88,20 @@
 | 處罰他人之行為 | [行政罰法第七條](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=A0030210)：非出於故意或過失者，不予處罰 | 比照採為標準：各人只就自己的行為負責；主管以明知而核准或未制止為要件 |
 | 適用於過去的行為 | 法治國原則：新規定原則上不適用於已終了之事實 | 只適用施行後之行為；持續中之狀態給予三十日改正期間 |
 | 同時移送學校或司法機關 | 各依其法令處理 | 會內決定不以判決有罪為條件，也不得因此延長期間 |
+
+## 十一、議會權限、慣例及看守期間之參考
+
+下列解釋、判決及法律規範國家或地方機關，於學生自治僅供比照，不得寫成條文的直接依據。本節查核日期為中華民國一百十五年十二月二十四日。
+
+| 事項 | 國家法制 | 對條文的影響 |
+|---|---|---|
+| 議會決議之效力 | [釋字第四一九號](https://law.moj.gov.tw/LawClass/ExContent.aspx?ty=C&CC=D&CNO=419)：逾越職權之決議僅屬建議。[地方制度法](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=A0040003)第三十八條、第三十九條：議決案應予執行，但得送請覆議；議員提案執行有困難者，敘明理由函復 | 兩種都可以選，須留有說明或不採行之途徑 |
+| 人事 | [釋字第六一三號](https://mojlaw.moj.gov.tw/LawContentExShow.aspx?type=C&id=D,613)：不得實質剝奪或逕行取代行政機關之人事決定權 | 議會以同意權及彈劾監督，不直接任免部長 |
+| 預算 | [釋字第三九一號](https://cons.judicial.gov.tw/download/download.aspx?id=348688)：得刪減，不得移動增減或追加項目。地方制度法第四十條第二項：不得增加支出。同法第四十一條第二項容許附條件 | 限於刪減；附條件者，寫明客觀條件及期限 |
+| 調查 | 釋字第五八五號、[第七二九號](https://laws.gov.taipei/law/Judge/CourtContent/D,729)、[憲法法庭一百十三年憲判字第九號](https://www.judicial.gov.tw/tw/cp-1887-1187874-5cd85-1.html)：限於與職權有關之特定事項，尊重獨立行使職權之機關及人民權利 | 載明事項、成員及期限；會員得拒絕到場 |
+| 慣例 | 釋字第四一九號：慣例僅具補充作用。臺北市政府法規委員會：依法不必經同意而仍送請同意者，[屬多行程序，非法定程序](https://laws.gov.taipei/Law/Interpretation/Content/FE061554) | 主張者舉證；自願配合不成為義務 |
+| 不可變更之範圍 | [釋字第四九九號](https://cons.judicial.gov.tw/download/download.aspx?id=443356)：權力分立與制衡等原則，不得以修憲破壞 | 核心職權列舉保留；方式、期限及門檻得修正 |
+| 看守期間 | [澳洲看守指引](https://www.pmc.gov.au/resources/guidance-caretaker-conventions/2-background-and-overview-caretaker-conventions)：政府避免作成拘束下一任之重大決定，日常行政照常 | 節制卸任者之重大決定，不停止議會審議 |
+| 未議決預算之執行 | 內政部：地方議會決議未審完之預算「不得動支」，[不具拘束力](https://laws.gov.taipei/law/Interpretation/ContentExport/FE292527?type=5) | 另定未議決時之支用方式；有預算有契約者照付 |
+
+憲法法庭一百十四年憲判字第一號之效力有爭議，不列為依據。

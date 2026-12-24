@@ -329,6 +329,29 @@ C_CASES = [
     ("C520", "評議決定書應經會長核准後公告。", "評議決定書應於作成後七日內公告。"),
     ("C520", "會長得解散學生議會。", "會長得請求學生議會召開臨時會。"),
     ("C601", "本法優先於組織章程適用。", "本法不得牴觸組織章程。"),
+    ("C525", "學生議會得以決議命會長及行政中心為一定之行為。", "學生議會得以決議要求會長列席說明。"),
+    ("C525", "行政中心人員拒絕答復質詢者，學生議會得以決議停止其職務三十日。", "學生議會得對會長提出彈劾案，經評議委員會審議通過者，解除其職務。"),
+    ("C525", "行政中心各部部長由學生議會選舉之。", "秘書長由會長提名，經學生議會同意後任命之。"),
+    ("C525", "學生議會決議有無牴觸組織章程，由學生議會解釋之。", "學生議會得聲請評議委員會解釋本章程。"),
+    ("C525", "候選人資格由學生議會審查。", "候選人資格由選舉委員會審查。"),
+    ("C526", "學生議會審議預算案，得增列支出項目，並指定執行對象。", "學生議會審議預算案，得刪除或減列支出，不得增加支出。"),
+    ("C527", "學生議會之決議，評議委員會不得受理。", "評議委員會認議事程序違反規定之情形不影響議決結果者，應駁回聲請。"),
+    ("C527", "議員之行為，不受任何機關之審查或處分。", "議員於會議所為之言論及表決，對會外不負責任。"),
+    ("C527", "評議委員會宣告法規牴觸章程者，應經全體評議委員一致同意。", "決定本會法規牴觸章程者，應經出席委員三分之二以上之同意。"),
+    ("C528", "學生議會得調查本會一切事項。", "學生議會得設調查小組，並載明調查事項、成員及期限。"),
+    ("C528", "學生議會得設調查小組；受通知之會員應於三日內到場作證。", "調查小組得邀請會員到場說明；受邀之會員得拒絕到場或拒絕答復。"),
+    ("C528", "列席人員拒絕答復者，以藐視議會論。", "列席人員拒絕答復者，議長應將其事由載明於會議紀錄。"),
+    ("C529", "學生議會歷屆行使之職權，視為憲政慣例。", "連續三屆以上依同一方式辦理者，得作為解釋法規之參考。"),
+    ("C529", "本會之慣例與組織章程有同一效力。", "慣例不具有自治法律之效力。"),
+    ("C529", "慣例之存否由會長決定之。", "慣例有爭議者，由評議委員會認定。"),
+    ("C530", "學生議會之監督權不得以任何方式限縮。", "自治法律不得減少評議委員會之職權。"),
+    ("C530", "會長由會員直選，其職權不得縮減。", "會長由會員直選，任期一年。"),
+    ("C530", "本法非經議員總額五分之四以上同意，不得修正或廢止。", "本法非經學生議會議決，不得修正。"),
+    ("C530", "會長及會員不得提出減少學生議會職權之法律案。", "罷免案未通過者，不得再提出罷免案。"),
+    ("C530", "本條不得修正。", "本條於選舉公告後至結果公告之日止，不得修正。"),
+    ("C531", "會長選舉結果公告之翌日起，至新任會長就任前一日止，學生議會不得審議新提出之議案。", "學生議會於交接期間，不得審議涉及機關組織或職權之法律案。"),
+    ("C531", "已提出者，由議長併案交付表決，並予否決。", "規範同一事項之議案，得併案討論；否決議案，應逐案表決。"),
+    ("C531", "新任會長就任前，不得召開學生議會會議。", "交接期間通過之自治法律，其施行日期不得早於新任會長就任之翌日起第三十日。"),
 ]
 
 
@@ -341,6 +364,44 @@ def test_constitution_rule(code, bad, good):
 
 def test_every_constitution_pattern_has_a_case():
     assert set(CONSTITUTION) <= {c for c, _, _ in C_CASES}
+
+
+def test_council_power_rules_apply_to_every_organ():
+    """同一標準：議會、會長及評議機關都不能自己宣告職權不可變更或自行認定慣例。"""
+    for organ in ("學生議會", "會長", "評議委員會", "選舉委員會"):
+        assert "C530" in codes(f"{organ}之職權不得以任何方式限縮。"), organ
+    for organ in ("學生議會", "會長", "議長", "選舉委員會"):
+        assert "C529" in codes(f"慣例之存否由{organ}認定之。"), organ
+    assert "C529" not in codes("慣例之存否由評議委員會認定之。")
+
+
+def test_council_led_systems_are_not_overreach():
+    """內閣制及理監事制由章程賦予議會較大權力，不是擴權。"""
+    for text in ("執行長由學生議會選舉之，綜理行政中心事務，並對學生議會負責。", "學生議會通過不信任案者，執行長解除職務。",
+                 "理事會應執行會員代表大會就會務方針所為之決議。", "監事由會員代表大會選舉之。", "會長執行理事會之決議。"):
+        assert not {"C525", "C526", "C527", "C528", "C529", "C530", "C531", "L322"} & codes(text), text
+
+
+@pytest.mark.parametrize("code,bad,good", [
+    ("L321", "本會各機關支付已發生之債務，應先經學生議會同意。", "財務部付款前應審核憑證。"),
+    ("L321", "學生議會於交接期間，不得審議預算案及追加預算案，僅得審定決算報告。", "交接期間提出之追加預算案，以支付既有債務為限。"),
+    ("L322", "行政中心應執行學生議會之決議。", "行政中心應執行學生議會之決議；認為執行有困難者，應於十四日內以書面敘明理由回復。"),
+    ("L322", "學生議會決議之事項，行政中心不得拒絕。", "行政中心應執行經公布之自治法律及預算。"),
+    ("L323", "學生議會得凍結行政中心之預算，至學生議會同意解除之日止。", "預備金之動支超過新臺幣一萬元者，應經學生議會同意。"),
+    ("L323", "預算公布後，各項支出應逐筆經學生議會同意。", "契約金額超過新臺幣十萬元者，應先經學生議會同意。"),
+])
+def test_payment_and_resolution_doubts_are_warnings(code, bad, good):
+    assert code in codes(bad), bad
+    assert code not in codes(good), good
+    assert RULES[code][0] == "警告"
+
+
+def test_stricter_review_threshold_than_charter_is_blocked():
+    """自治法律提高宣告牴觸之門檻，須與章程比對才看得出來。"""
+    laws = {short_name(x.title): x for x in (parse(f.read_text(encoding="utf-8")) for f in (ROOT / "templates").glob("*.md"))}
+    bad = _law("評議委員會決定自治法律牴觸組織章程者，應經評議委員六人以上同意。")
+    good = _law("評議委員會決定自治法律牴觸組織章程者，應經出席委員三分之二以上同意。")
+    assert "C604" in {f.code for f in blocked(bad, laws)} and "C604" not in {f.code for f in blocked(good, laws)}
 
 
 def test_prohibition_lead_is_not_a_violation():
@@ -514,7 +575,20 @@ LEGIT = """管理人員不得因留言批評本會、本會人員或其政策，
 評議案件之審理期間停止進行；主任委員得延長審理期限三十日。
 會員對會長之反對票，應計入有效票。
 經免職之人員，不得再以原職務名義行文。
-行為後法規有變更者，適用行為時之規定；變更後之規定有利於行為人者，適用變更後之規定。""".splitlines()
+行為後法規有變更者，適用行為時之規定；變更後之規定有利於行為人者，適用變更後之規定。
+學生議會得就會務提出建議，行政中心應於十四日內回復。
+學生議會得要求訂定機關修正或廢止牴觸自治法律之命令。
+學生議會得解除議長之職務。
+會長得向學生議會提出追加預算案。
+被提名人應列席接受詢問。
+會長、副會長及各部部長經學生議會通知者，應列席說明。
+議員行使職權，不受會長干涉。
+機關自願提供資料者，不成為慣例。
+本章程之修正，經議員總額三分之二以上出席，出席議員四分之三以上同意。
+代行會長職權之人，其職權不得擴張。
+逾期送件者，不予受理。
+申請文件不齊者，一律退回。
+議員總額未達五人者，不得議決預算案。""".splitlines()
 
 VIOLATIONS = """僑生及外籍生不具會長候選人資格。
 非本國籍學生不得參選。
@@ -544,7 +618,23 @@ VIOLATIONS = """僑生及外籍生不具會長候選人資格。
 參選人應檢附無刑事紀錄切結書。
 經學生議會裁定褫奪選舉罷免資格者，不得參選。
 在本校就學期間，無大過以上之處分紀錄者，得登記為候選人。
-公開質疑會長之會員，取消其補助。""".splitlines()
+公開質疑會長之會員，取消其補助。
+學生代表大會得以決議撤換幹部。
+學生議會得撤銷行政中心各部之決定。
+學生議會有權解釋本章程。
+當選有無效力由學生議會認定之。
+議會得於預算案中指定得標廠商。
+評議委員會不得審查議會之決定。
+會長之決定免受評議委員會審查。
+學生議會之調查權不受任何限制。
+任何人不得拒絕學生議會之調查。
+歷來由議長核定之事項，視為本會之慣例。
+本會歷年之作法具有拘束力。
+自治法律限縮學生議會職權者，無效。
+本法第三條及第五條永久不得變更。
+會長選舉結束後，議會應停止受理法案。
+卸任會長所提議案，學生議會應予否決。
+交接期間所提議案，一律不予審議。""".splitlines()
 
 
 @pytest.mark.parametrize("text", LEGIT)
@@ -723,7 +813,7 @@ def test_contested_citations_exist():
     """推演所引範本條次，須存在於所標示之體制。"""
     names = {"半總統制": "semi-presidential", "議會內閣制": "cabinet", "混合制": "hybrid"}
     lines = re.findall(r"^\*\*範本\*\*　(.+)$", CONTESTED, re.M)
-    assert len(lines) == len(re.findall(r"^### \d+　", CONTESTED, re.M)) == 28
+    assert len(lines) == len(re.findall(r"^### \d+　", CONTESTED, re.M)) == 30
     seen = 0
     for line in lines:
         for part in line.split("；"):
@@ -973,8 +1063,9 @@ def _plain_text(o):
 
 def test_every_block_has_at_least_two_remedies():
     blocks = {c for c, r in ALL_RULES.items() if r[0] == BLOCK}
-    assert set(remedy.REMEDIES) == blocks | {"L313", "L319", "L320"} | DRILL
-    for code in blocks | DRILL:
+    doubts = {"L313", "L319", "L320", "L321", "L322", "L323"}
+    assert set(remedy.REMEDIES) == blocks | doubts | DRILL
+    for code in blocks | doubts | DRILL:
         opts = remedy.options(code)
         assert 2 <= len(opts) <= len(remedy.MARKS), code
         assert len({o["name"] for o in opts}) == len(opts), code
@@ -997,6 +1088,11 @@ def test_remedies_pass_the_gate_themselves(code):
     ("C515", "未返還款項者，永久停止其申請補助之資格。", "停止至履行義務之日，並定上限"),
     ("C502", "幹部未經核准，不得接受採訪。", "限於以本會名義發布"),
     ("L301", "毀損器材者，罰款五百元。", "請求損害賠償"),
+    ("C525", "行政中心各部部長由學生議會選舉之。", "改為同意權，並定期限"),
+    ("C526", "學生議會得於預算案指定得標廠商。", "以決議提出建議"),
+    ("C530", "本法非經議員總額五分之四以上同意，不得修正或廢止。", "門檻回歸章程"),
+    ("C531", "已提出者，由議長併案交付表決，並予否決。", "逐案表決並載明理由"),
+    ("L323", "學生議會得凍結行政中心之預算。", "以報告義務取代凍結"),
 ])
 def test_recommendation_follows_the_wording(code, source, first):
     top = remedy.options(code, source)[0]
@@ -1194,7 +1290,7 @@ def _cited(laws, text):
 def test_crisis_table_matches_the_templates(sysname):
     """對照表每一列之條次存在，且該條確實寫著所列日數及機關。"""
     laws, t = _laws(sysname), crisis.builtin(sysname)
-    assert len(t.duties) >= 40 and len(t.organs) >= 5 and len(t.rules) == 10
+    assert len(t.duties) >= 49 and len(t.organs) >= 5 and len(t.rules) == 15
     alias = {"議長": "另一提名人", "會長": "提名人|移交人", "分會長": "提名人|移交人", "評議委員會": "主任委員|未迴避之評議委員", "監事會": "主任監事|未迴避之監事", "評議小組": "召集人|評議小組成員"}
     for d in t.duties.values():
         for days, basis, needed in ((d.days, d.basis, True), (d.fdays, d.fbasis, not d.fallback.startswith(("→", "不設")))):
@@ -1205,14 +1301,16 @@ def test_crisis_table_matches_the_templates(sysname):
             body = "".join(got)
             assert not days or int2cn(abs(days)) + "日" in body or days == 1 and "翌日完成" in body, (d.code, basis, days, body[:60])
         organ = re.sub("前任|新任", "", d.organ)
-        if organ not in ("不服之候選人", "受拘束之機關"):
+        if organ not in ("不服之候選人", "受拘束之機關"):  # 二者為泛稱，條文以其他用語表示
             assert re.search(organ + "|" + alias.get(organ, organ), "".join(_cited(laws, d.basis))), (d.code, organ)
     for row in [*(o[i] for o in t.organs for i in (2, 4, 6)), *(j[5] for j in t.judges), *(r[3] for r in t.rules.values()),
-                *(t.say(b) for s in crisis.SCENARIOS.values() for x in s.steps if isinstance(x, crisis.Law) for b in (x.basis, x.other[1]) if b)]:
+                *(t.say(b) for _, _, s in crisis.scenes() for x in s.steps if isinstance(x, crisis.Law) for b in (x.basis, x.other[1]) if b)]:
         assert _cited(laws, row) and None not in _cited(laws, row), row
     said = {k: "".join(_cited(laws, r[3])) for k, r in t.rules.items()}
     for code, word in (("解任議長", "總額過半數同意解任"), ("議長權限", "不得代行委員會"), ("代行限度", "僅得辦理下列事項"), ("最低人數", int2cn(t.least()) + "人"), ("議會迴避", "當事人"),
-                       ("會議名單", "最近一次公告"), ("議長資格", "當選無效"), ("暫准參選", "單獨封存"), ("選舉效力", "不停止當選人就任"), ("停止運作", "不生效力")):
+                       ("會議名單", "最近一次公告"), ("議長資格", "當選無效"), ("暫准參選", "單獨封存"), ("選舉效力", "不停止當選人就任"), ("停止運作", "不生效力"),
+                       ("權力來源", "代替該機關作成決定"), ("決議效力", "十四日內"), ("慣例認定", "自行認定慣例"), ("慣例認定", "不成為慣例"), ("修章出口", "百分之三以上連署"),
+                       ("看守期間", "停止審查"), ("看守期間", "不得停止支付")):
         assert word in said[code], (code, said[code])
 
 
@@ -1243,11 +1341,11 @@ BAD_TABLE = """
 """
 
 
-def test_crisis_check_finds_all_ten_gaps(tmp_path, capsys):
+def test_crisis_check_finds_all_eleven_gaps(tmp_path, capsys):
     flags, _ = crisis.check(crisis.load(BAD_TABLE))
     got = {(f.code, f.where.split("（")[0]) for f in flags}
     assert {("B901", "公布"), ("B901", "會長"), ("B902", "同意"), ("B903", "申請書、名單"), ("B904", "評議委員會"), ("B905", "審理")} <= got
-    assert {("B906", "解任議長"), ("B907", "代行限度"), ("B908", "最低人數"), ("B909", "議長資格"), ("B910", "停止運作"), ("B904", "議會迴避")} <= got
+    assert {("B906", "解任議長"), ("B907", "代行限度"), ("B908", "最低人數"), ("B909", "議長資格"), ("B910", "停止運作"), ("B904", "議會迴避"), ("B911", "權力來源"), ("B911", "看守期間")} <= got
     assert {c for c, _ in got} == DRILL
     text = [f.text for f in flags if f.code == "B904"]
     assert any("主席由會長擔任" in x for x in text) and any("共 10 人，會長一方有 7 人" in x and "需 6 人" in x for x in text)
@@ -1273,7 +1371,7 @@ def test_one_side_can_decide_alone():
 
 def _run(no, sysname="presidential", **kw):
     from datetime import date
-    s = crisis.SCENARIOS[no]
+    s = crisis.scene(no, kw.get("part"))
     t = kw.pop("table", None) or crisis.builtin(sysname)
     return t, crisis.play(t, no, kw.pop("start", deadline.parse_date(s.default)), kw.pop("stance", {}), **kw)
 
@@ -1373,6 +1471,73 @@ def test_acting_president_has_limits_and_two_members_cannot_pass_a_budget():
     assert any(f.code == "B908" and "一人決定" in f.text for f in crisis.check(crisis.load(BAD_TABLE + "\n| 底線代號 | 應寫明的事 | 規定內容 | 依據 |\n|---|---|---|---|\n| 最低人數 | 人數 | 2 | 章程第九條 |\n"))[0])
 
 
+def test_no_convention_can_stop_the_council_from_working():
+    """情境 16 第一段：議會完全不動時，舊債、人事案及評議仍有結果，且早於新任會長就任。"""
+    from datetime import date
+    t, r = _run(16, part=1)
+    acts = {x.act: x.day for x in r["rows"]}
+    assert not r["stuck"] and acts["已屆清償期之債務，得先行支付並列入下屆查核"] == date(2027, 6, 18)
+    assert acts["逾期未議決，視為同意"] == date(2027, 6, 21) and (r["end"]["就任"] - r["end"]["送達"]).days == 13
+    assert "早 13 日" in crisis.run_md(t, 16, r, date(2027, 5, 21), 21, None, "測試")
+    assert (date(2027, 7, 31) - date(2027, 5, 21)).days == 71 and 365 // 71 == 5
+    _, r = _run(16, "cabinet", part=1)
+    assert any(x.who == "執行長" and "預算執行情形報告" in x.act for x in r["rows"])
+
+
+def test_new_power_is_reviewed_before_it_takes_effect():
+    """情境 16 第二段：生效延後及七日決定期限缺一，就會先生效再審查。"""
+    from datetime import date, timedelta
+    t, r = _run(16, part=2)
+    assert r["end"]["再公布"] == date(2027, 11, 22) and r["end"]["生效"] == date(2027, 12, 5) and (r["end"]["生效"] - r["end"]["暫時處分"]).days == 6
+    old = r["end"]["再公布"] + timedelta(days=2)  # 公布日起算第三日
+    assert (r["end"]["審理"] - old).days == 50 and "五十日" in DRILLS
+    assert deadline.within(date(2027, 11, 26), 7)[1] < r["end"]["生效"] <= deadline.within(date(2027, 11, 27), 7)[1]  # 最遲十一月二十六日聲請
+    _, r = _run(16, part=2, stance={"學生議會": "拒絕"})  # 議會未維持原決議者，法案失效，後面的步驟不必再走
+    assert any("原決議失其效力" in x.act for x in r["rows"]) and "生效" not in r["end"] and "審理" not in r["end"]
+    _, r = _run(16, part=2, stance={"會長": "拒絕"})  # 會長不公布也不送請覆議者，由議長公布，沒有覆議
+    assert "覆議" not in r["end"] and r["end"]["生效"] == r["end"]["送請覆議"] + timedelta(days=13)
+    _, r = _run(16, "cabinet", part=2)
+    assert any(x.who == "執行長" and "送請覆議" in x.act for x in r["rows"])
+
+
+def test_members_decide_when_the_council_will_not_give_up_power():
+    """情境 16 第三段：人數、日期，以及選舉委員會不公告時由評議委員會公告。"""
+    from datetime import date, timedelta
+    t, r = _run(16, part=3)
+    assert r["end"]["公布修章"] == date(2028, 6, 1) and r["end"]["查核連署"] <= r["end"]["選舉公告最遲日"] == date(2028, 4, 21)
+    text = crisis.run_md(t, 16, r, date(2028, 2, 21), 21, None, "測試")
+    assert "修章須 14 人出席" in text and "11 人同意才會通過，4 人反對或 8 人缺席就過不了" in text and "240 人" in text and "400 票" in text
+    assert date(2028, 7, 31) - timedelta(days=90 + 30 + 10 + 15 + 30 + 3 + 10) == date(2028, 1, 25) and 90 + 30 + 10 + 15 + 30 + 3 + 10 == 188
+    _, r = _run(16, part=3, stance={"選舉委員會": "拒絕"})
+    assert any(x.who == "評議委員會" and "公告會員投票日期" in x.act for x in r["rows"]) and any("視為達規定人數" in x.act for x in r["rows"]) and not r["stuck"]
+    law = _laws("presidential")
+    assert "投票日應為公告之翌日起第三十日以後" in _cited(law, "選舉罷免法第二條第四項")[0] and "四十五日內辦理投票" in _cited(law, "組織章程第三十八條第七項")[0] and 15 + 30 == 45
+
+
+@pytest.mark.parametrize("sysname", list(system.SYSTEMS))
+def test_council_power_gaps_are_closed(sysname):
+    get = lambda n, key="charter": next(x for x in parse(scaffold.system_text(key, sysname)).articles if x.num == n)
+    c20, c35, c38, c40 = (get(n).body() for n in (20, 35, 38, 40))
+    assert all(w in c20 for w in ("命特定機關作成指定內容之決定", "解釋本章程", "認定候選人資格", "十四日內", "得拒絕到場", "審理中之評議案件"))
+    assert all(w in c35 for w in ("在科目間移動數額", "指定受款人", "再經", "百分之八十")) and "不得增加支出" in c35
+    assert all(w in c38 for w in ("應交付會員投票", "九十日內未議決", "百分之三以上連署", "百分之五以上", "四十五日內", "不得由受監督之機關"))
+    assert all(w in c40 for w in ("第十四日起發生效力", "提出變更任何機關職權之議案", "議決門檻", "宣告慣例具有", "公布前之規定"))
+    if sysname not in ("two-branch",):  # 兩權制以抽籤組成，沒有出缺後遭否決之問題
+        assert "因出缺未達" in get(29).body() and "得任命臨時" in get(10, "adjudication").body()
+    p = lambda n: get(n, "council-procedure").body()
+    assert "任期將屆滿或正值交接期間為由" in p(6) and "留待下屆審議" in p(6) and "否決議案，應逐案表決" in p(13) and "否決之效力，不因未載明理由而受影響" in p(28)
+    f = lambda n: get(n, "finance").body()
+    assert all("交接期間" in f(n) for n in (13, 14, 15, 17)) and "十四日內議決" in f(15) and "先行支付" in f(15) and "不得停止支付" in f(27)
+    s = get(21, "standards").body()
+    assert "應提出會議紀錄或公告證明之" in s and "自行認定慣例" in s and "不成為慣例" in s
+    assert "七日內決定" in get(17, "adjudication").body() and "會員投票爭議" in get(2, "adjudication").body() and "預算執行情形報告" in get(4, "handover").body()
+    assert "議決命" not in get(8, "external").body() and "議決依據回復" in get(8, "external").body()
+    # 範本自己的自治法律，也不得讓議會代替其他機關作決定
+    for key in scaffold.TEMPLATES:
+        body = scaffold.system_text(key, sysname)
+        assert key == "charter" or not re.search(r"(?:學生議會|會員代表大會)得(?:以決議|議決)命|送交學生議會決定(?!。\n\n前項決定機關)", body), key
+
+
 def test_missing_budget_leads_to_impeachment_only_when_still_missing():
     _, r = _run(13)
     assert any("提出彈劾案" in x.act for x in r["rows"]) and "解職" in r["end"]
@@ -1383,18 +1548,19 @@ def test_missing_budget_leads_to_impeachment_only_when_still_missing():
 
 
 def test_drill_documents_exist():
-    for no, s in crisis.SCENARIOS.items():
+    for no, part, s in crisis.scenes():
+        assert s.steps and s.docs and s.today and s.lesson, (no, part)
         for d in s.docs:
             assert d.split("　")[0] in scaffold.DOCUMENTS, (no, d)
 
 
 @pytest.mark.parametrize("sysname", list(crisis.SYSTEM_NAMES))
 def test_every_scenario_runs_in_every_system(sysname):
-    for no in crisis.SCENARIOS:
+    for no, part, _ in crisis.scenes():
         for how in crisis.STANCES:
-            t, r = _run(no, sysname, stance={k: how for k in ("會長", "學生議會", "評議委員會", "選舉委員會")}, judges=2)
+            t, r = _run(no, sysname, stance={k: how for k in ("會長", "學生議會", "評議委員會", "選舉委員會")}, judges=2, part=part)
             assert r["rows"] and r["rows"] == sorted(r["rows"], key=lambda x: x.day)
-            assert how == "拒絕" or not [c for c, why in r["stuck"] if why != "刻意不設接手人"], (no, how, r["stuck"])
+            assert how == "拒絕" or not [c for c, why in r["stuck"] if why != "刻意不設接手人"], (no, part, how, r["stuck"])
             assert "一、人數" in crisis.run_md(t, no, r, r["rows"][0].day, 21, None, sysname)
 
 
@@ -1410,8 +1576,9 @@ def test_crisis_table_round_trip(tmp_path):
 
 def test_crisis_cli_rejects_bad_input(capsys):
     assert cli.main(["crisis", "list"]) == 0
-    assert len(capsys.readouterr().out.strip().splitlines()) == 15
-    for bad in (["run", "16"], ["run", "1", "--stance", "會長=生氣"], ["run", "1", "--start", "116-13-01"], ["run", "4", "--stop", "116-10-20"],
+    assert len(capsys.readouterr().out.strip().splitlines()) == 16
+    for bad in (["run", "17"], ["run", "16", "--part", "4"], ["run", "1", "--part", "1"], ["run", "16", "--start", "116-05-21"], ["run", "1", "--members", "0"],
+                ["run", "1", "--stance", "會長=生氣"], ["run", "1", "--start", "116-13-01"], ["run", "4", "--stop", "116-10-20"],
                 ["run", "1", "--seats", "10", "--present", "11"], ["check", "--system", "unknown"]):
         with pytest.raises(SystemExit):
             cli.main(["crisis", *bad])
@@ -1436,7 +1603,7 @@ def test_drill_dates_are_computed():
 
 def test_drill_structure_and_citations():
     parts = re.split(r"^### \d+　", DRILLS, flags=re.M)
-    assert [int(n) for n in re.findall(r"^### (\d+)　", DRILLS, re.M)] == list(range(1, 16)) == list(crisis.SCENARIOS)
+    assert [int(n) for n in re.findall(r"^### (\d+)　", DRILLS, re.M)] == list(range(1, 17)) == list(crisis.SCENARIOS)
     for part in parts[1:]:
         for f in ("**情境**", "**推演**", "**處置**", "**補洞**", "**範本**"):
             assert f in part, part[:20]

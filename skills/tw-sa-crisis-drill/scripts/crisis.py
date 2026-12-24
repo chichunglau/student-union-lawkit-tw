@@ -8,6 +8,7 @@
     python crisis.py list
     python crisis.py check
     python crisis.py run 1 --start 116-05-18 --seats 21 --stance 會長=拒絕
+    python crisis.py run 16 --part 2 --start 116-10-13      # 分段情境
     python crisis.py table --blank -o 對照表.md      # 填入貴會法規後以 --table 指定
 
 程式只依對照表計算日期及找出缺口，不判斷誰對誰錯，也不修改法規檔案。
@@ -94,6 +95,15 @@ _DUTIES = """
 補選議員|辦理議員補選|選舉委員會|議員總額未達應選名額二分之一或五人|45|組織章程第十八條第六項|自動：學生議會仍只能辦理選舉及議決補選所需事項||組織章程第十八條第七項
 催送預算|書面定期限通知送交預算案|議長|預算案逾期未送|7|組織章程第三十五條第五項|→副議長代辦||
 補送預算|依通知送交預算案|會長|催送預算|7|組織章程第三十五條第五項|自動：視為屆期未改正，學生議會得提出彈劾案||組織章程第三十五條第五項、第二十七條第一項第三款
+執行報告|提出預算執行情形報告|會長|會長選舉結果公告|14|職務移交通則第四條第三項|監交人：通知學生議會及當選之會長|3|職務移交通則第四條第四項
+審議舊債|議決支付既有債務之追加預算案|學生議會|收受追加預算案|14|財務法第十五條第四項|自動：已屆清償期之債務，得先行支付並列入下屆查核||財務法第十五條第四項
+回復決議|以書面回復決議之採行情形或理由|受文機關|收受決議|14|組織章程第二十條第三項|自動：視為不採行，得列入下次會議質詢||組織章程第二十條第三項
+送請覆議|敘明理由送請覆議|會長|送交文本|10|組織章程第二十五條第二項|→代公布||
+暫時處分|決定是否先停止法規或職權之效力|評議委員會|收受暫時處分聲請|7|評議程序法第十七條第四項|自動：視為駁回，得提出新事實再行聲請||評議程序法第十七條第四項
+認定修章|公告修正案是否增加議會職權|議長|修正案通過|2|組織章程第三十八條第五項|自動：視為應交付會員投票，由會長交付選舉委員會||組織章程第三十八條第五項
+查核連署|查核會員投票之連署|選舉委員會|收受連署書|10|選舉罷免法第二條第六項、第三十三條第一項|自動：視為達規定人數||選舉罷免法第二條第六項
+公告投票|公告會員投票日期及雙方意見|選舉委員會|查核連署|15|選舉罷免法第二條第四項|評議委員會|3|選舉罷免法第二條第七項
+公布修章|公布會員投票通過之修正案|會長|會員投票結果公告|10|組織章程第三十八條第八項|選舉委員會|3|組織章程第三十八條第八項
 """
 
 _ORGANS = """
@@ -121,9 +131,15 @@ _RULES = """
 暫准參選|資格還沒確定就先參選的人，選票及當選如何處理|註明待決並單獨封存；決定前不具當選人身分|選舉罷免法第十二條第七項
 選舉效力|選舉有沒有效，會內由誰認定；爭執期間要不要就任及移交|依選舉委員會公告及評議決定；照常就任及移交|選舉罷免法第四十條第六項
 停止運作|有沒有人可以宣告學生會解散或停止運作|宣告不生效力|組織章程第二條第四項
+權力來源|議會能不能用自己通過的法律，替自己增加職權|不得命令或代替其他機關作決定、任免行政人員、解釋章程或認定當選|組織章程第二十條第二項
+決議效力|議會的決議，對方能不能不照做|屬建議性質；十四日內回復採行情形或理由|組織章程第二十條第三項
+慣例認定|慣例由誰認定，配合過一次算不算|主張之機關提出紀錄，由評議委員會認定；自願配合不成為慣例|法規標準法第二十一條第七項、第八項
+修章出口|減少議會職權的提案被否決或擱置時，還有沒有辦法|會員總數百分之三以上連署，交付會員投票|組織章程第三十八條第六項
+看守期間|選舉後到交接前，能不能停止審議、廠商領不領得到錢|不得以交接為由停止審查；有預算有契約者照付|學生議會議事程序法第六條第四項、財務法第二十七條第六項
 """
 _RULE_FLAG = {"解任議長": "B906", "議長權限": "B907", "代行限度": "B907", "最低人數": "B908", "議會迴避": "B904", "會議名單": "B909", "議長資格": "B909",
-              "暫准參選": "B909", "選舉效力": "B910", "停止運作": "B910"}
+              "暫准參選": "B909", "選舉效力": "B910", "停止運作": "B910",
+              "權力來源": "B911", "決議效力": "B911", "慣例認定": "B911", "修章出口": "B911", "看守期間": "B911"}
 
 # 各體制與三權總統制不同之列；空字串表示該體制沒有這一步
 _WORDS = {"two-branch": [("評議委員會", "評議小組")], "assembly": [("評議委員會", "監事會"), ("評議委員", "監事"), ("學生議會", "會員代表大會"), ("議員", "會員代表")],
@@ -139,9 +155,17 @@ _DIFF: dict[str, dict[str, str]] = {
         "公布": "公布|公布議決文本|會長|送交文本|10|組織章程第二十五條第三項|→代公布||",
         "代公布": "代公布|代為公布|議長|會長逾期|3|組織章程第二十五條第六項|→副議長代辦||",
         "變更印鑑": "變更印鑑|變更金融帳戶印鑑|新任執行長|就任|14|財務法第二十一條第三項|自動：前任自離職之日起不得提款||職務移交通則第七條第二項",
+        "送請覆議": "送請覆議|敘明理由送請覆議|執行長|送交文本|7|組織章程第二十五條第二項|→公布||",
+        "執行報告": "執行報告|提出預算執行情形報告|執行長|會長選舉結果公告|14|職務移交通則第四條第三項|監交人：通知學生議會及當選之會長|3|職務移交通則第四條第四項",
         "補送預算": "補送預算|依通知送交預算案|執行長|催送預算|7|組織章程第三十五條第五項|自動：視為屆期未改正，學生議會得提出彈劾案||組織章程第三十五條第五項、第二十七條第一項第三款"},
     "assembly": {
-        "提名評委": "提名評委|補選監事|會員代表大會|監事出缺|45|組織章程第二十九條第三項|會員代表連署推派之人：召集補選監事之會議|0|組織章程第二十一條第三項"},
+        "提名評委": "提名評委|補選監事|會員代表大會|監事出缺|45|組織章程第二十九條第三項|會員代表連署推派之人：召集補選監事之會議|0|組織章程第二十一條第三項",
+        "回復決議": "回復決議|以書面回復不能執行決議之理由|理事會|收受決議|14|組織章程第二十條第三項|自動：得列入下次會議質詢||組織章程第二十條第三項"},
+}
+_DIFF_RULE: dict[str, dict[str, str]] = {
+    "assembly": {
+        "決議效力": "決議效力|代表大會的決議，理事會能不能不照做|會務方針之決議應執行；不能執行者，十四日內回復理由；不得指定受款人或個案結果|組織章程第二十條第三項",
+        "看守期間": "看守期間|選舉後到交接前，能不能停止審議、廠商領不領得到錢|不得以交接為由停止審查；有預算有契約者照付|會員代表大會議事程序法第六條第四項、財務法第二十七條第五項"},
 }
 _DIFF_ORG: dict[str, dict[str, str]] = {
     "two-branch": {
@@ -243,7 +267,8 @@ def builtin(system: str = "presidential") -> Table:
         t.organs.append(tuple(row.split("|")))
     t.organs[1:1] = [tuple(v.split("|")) for k, v in od.items() if k == "執行長"]
     t.judges = [tuple(x.split("|")) for x in (_DIFF_JUDGE[base] if base in _DIFF_JUDGE else rename(_JUDGES)).strip().splitlines()]
-    t.rules = {x.split("|")[0]: tuple(rename(x).split("|")) for x in _RULES.strip().splitlines()}
+    rd = _DIFF_RULE.get(base, {})
+    t.rules = {(k := x.split("|")[0]): tuple(rd.get(k, rename(x)).split("|")) for x in _RULES.strip().splitlines()}
     return t
 
 
@@ -398,7 +423,7 @@ def check(t: Table) -> tuple[list[Flag], list[Flag]]:
 
 
 FLAGS = {"B901": "沒有人接手", "B902": "沒有期限", "B903": "互相等待", "B904": "球員兼裁判", "B905": "條文互撞",
-         "B906": "換不掉人", "B907": "代行沒有限度", "B908": "人數沒有下限", "B909": "資格沒有依據", "B910": "效力沒有歸屬"}
+         "B906": "換不掉人", "B907": "代行沒有限度", "B908": "人數沒有下限", "B909": "資格沒有依據", "B910": "效力沒有歸屬", "B911": "權力自己說了算"}
 
 
 def check_md(t: Table, title: str) -> str:
@@ -435,7 +460,7 @@ _GROUP = {"副會長": "會長", "秘書長": "會長", "前任會長": "會長"
 class Step:
     code: str
     after: str = "起始"  # 起始、屆滿、就任，或另一步驟之代號
-    when: str = ""       # short：評議人數不足時；stop：喊停時；decide：未喊停時；done:／undone:代號：該步驟有無實際辦理；二個以上以分號隔開
+    when: str = ""       # short：評議人數不足時；stop：喊停時；decide：未喊停時；done:／undone:代號：該步驟有無實際辦理；self:代號：由負責機關自己完成；unless:代號：該步驟曾進行而未完成者，略過；二個以上以分號隔開
 
 
 @dataclass
@@ -466,6 +491,8 @@ class Scenario:
     seats: int = 21
     given: tuple[str, ...] = ()           # 起始日以前已經完成之步驟
     notes: dict[str, str] = field(default_factory=dict)  # 特定體制之差異
+    parts: tuple["Scenario", ...] = ()    # 分段推演；各段起始日不同
+    vote: bool = False                    # 列出修章、連署及會員投票所需人數
 
 
 SCENARIOS: dict[int, Scenario] = {
@@ -587,6 +614,49 @@ SCENARIOS: dict[int, Scenario] = {
         "可以辭職，但不能替全體會員決定學生會不存在。", ("補選會長", "屆滿", "在任期屆滿前選出新會長")),
 }
 
+_NOTE16 = {"cabinet": "執行長由議會選出，議會並得以不信任案換人，這是章程給的權力，不是擴權；本情境處理的是在章程以外自行增加的權力。",
+           "assembly": "代表大會本來就決定會務方針，理事會應執行；本情境處理的是指定受款人或個案結果、接管監事會或選務，以及不讓任何人調整職權。"}
+SCENARIOS[16] = Scenario("議會獨大（慣例、立法、鎖死三段）", "依各段而定", "116-05-21", [], {}, [], [], "", parts=(
+    Scenario("議會獨大　第一段：把作法當成慣例", "會長選舉結果公告之日", "116-05-21", [
+        Law("交接期間", "起始", 1, "交接期間開始；議會不得以選舉結果已公告或正值交接期間為由，拒絕排入議程或停止審查", "學生議會議事程序法第六條第四項"),
+        Step("暫時處分"), Step("執行報告"), Step("審議舊債", "執行報告"), Step("議會同意"), Step("受理"), Step("審理", "受理"), Step("送達", "審理"),
+        Law("就任", "屆滿", 1, "新任會長就任；被否決的議案可以重新提出，留待下屆的議案由他決定是否撤回", "學生議會議事程序法第十三條第五項")],
+        {"會長": "拖延", "學生議會": "拒絕", "評議委員會": "拖延", "選舉委員會": "拖延"},
+        ["以書面請議長說明停止審議的依據：哪一條、哪一次會議紀錄", "把待審案件分成三類：有期限的提名及連署案、支付舊債、新的計畫", "列出已簽約未付款的項目及到期日，告知廠商付款不受影響"],
+        ["letter　請議長說明依據之函", "notice　預算執行情形報告", "ruling-provisional　暫時處分裁定書"],
+        "慣例要拿得出紀錄，而且不能由受益的人自己認定。", ("送達", "就任", "在新任會長就任前確認有沒有這個慣例"), notes=_NOTE16),
+    Scenario("議會獨大　第二段：用法律增加自己的權力", "學生議會通過增權法案之日", "116-10-13", [
+        Step("送交文本"), Step("送請覆議", "送交文本"), Step("覆議", "送請覆議", "self:送請覆議"),
+        Law("再公布", "覆議", 3, "議會維持原決議者，會長最遲於此日公布；逾期由議長公布", "組織章程第二十五條第四項", "done:覆議", roll=True),
+        Law("生效", "再公布|送請覆議", 13, "增加議會職權之自治法律，最早於此日發生效力", "組織章程第四十條第三項", "unless:覆議"),
+        Step("暫時處分", "再公布|送請覆議", "unless:覆議"), Step("受理", "再公布|送請覆議", "unless:覆議"), Step("審理", "受理", "unless:覆議"), Step("送達", "審理", "unless:覆議")],
+        {"會長": "拖延", "學生議會": "拖延", "評議委員會": "拖延"},
+        ["逐條標出增加了哪些職權，對照章程有沒有依據", "會長在期限內決定要不要送請覆議，並先寫好公布後的評議及暫時處分聲請書", "不要拒絕公布又不說明；逾期會由議長代為公布"],
+        ["letter　送請覆議之函", "ruling-provisional　暫時處分裁定書", "judgment-conflict　權限爭議決定書"],
+        "能不能增加權力，不是看票數，是看章程有沒有給。", ("暫時處分", "生效", "在法律生效前決定要不要先停止效力"), notes=_NOTE16, vote=True),
+    Scenario("議會獨大　第三段：不讓別人減少權力", "學生議會否決縮權修正案之日", "117-02-21", [
+        Law("連署截止", "起始", 30, "提案人最遲於此日取得會員總數百分之三以上連署，請求交付會員投票", "組織章程第三十八條第六項", roll=True),
+        Step("查核連署", "連署截止"), Step("公告投票", "查核連署"),
+        Law("選舉公告最遲日", "最遲投票日", -40, "五月三十一日辦理會長選舉者，最遲於此日發布選舉公告；連署於此日前查核完成者，得與其同日投票", "組織章程第三十八條第七項、選舉罷免法第十五條第一項"),
+        Law("投票日", "公告投票", 30, "單獨辦理者，最早於此日投票", "選舉罷免法第二條第四項"),
+        Law("投票結果", "投票日", 3, "公告結果；有效同意票多於不同意票，且達選舉人總數百分之五以上者，通過", "組織章程第三十八條第八項、選舉罷免法第二十九條第一項", roll=True),
+        Step("公布修章", "投票結果")],
+        {"會長": "拖延", "學生議會": "拒絕", "選舉委員會": "拖延", "評議委員會": "拖延"},
+        ["把修正案寫成調整方式、期限或門檻，不要寫成廢除監督", "否決翌日起只有三十日，先備妥連署書格式及電子連署", "雙方各寫五百字意見，交選舉委員會一併公告"],
+        ["letter　請求交付會員投票之函", "notice　會員投票公告", "decree　公布令"],
+        "監督可以是核心，但監督的人不能決定自己永遠不必調整；最後交給會員。", ("公布修章", "屆滿", "在本屆任期屆滿前公布修正案"), notes=_NOTE16, vote=True)))
+
+
+def scene(no: int, part: int | None = None) -> Scenario:
+    """取得情境；分段者未指定時為第一段。"""
+    s = SCENARIOS[no]
+    return s.parts[(part or 1) - 1] if s.parts else s
+
+
+def scenes() -> list[tuple[int, int | None, Scenario]]:
+    """全部情境，分段者逐段列出。"""
+    return [(no, i, x) for no, s in SCENARIOS.items() for i, x in (enumerate(s.parts, 1) if s.parts else [(None, s)])]
+
 
 @dataclass
 class Row:
@@ -598,9 +668,9 @@ class Row:
 
 
 def play(t: Table, no: int, start: date, stance: dict[str, str], term_end: date | None = None, seats: int | None = None, present: int | None = None,
-         judges: int | None = None, stop: date | None = None) -> dict:
+         judges: int | None = None, stop: date | None = None, part: int | None = None) -> dict:
     """依情境計算時間表。"""
-    s = SCENARIOS[no]
+    s = scene(no, part)
     seats = seats or s.seats
     if term_end is None:
         term_end = start if s.start.endswith("屆滿日") else date(start.year + (start.month > 7), 7, 31)
@@ -629,6 +699,7 @@ def play(t: Table, no: int, start: date, stance: dict[str, str], term_end: date 
     missing: list[str] = []
     own = (lambda b: f"（範本）{b}") if t.custom else (lambda b: b)
     real: dict[str, bool] = {}
+    self_done: set[str] = set()           # 由負責機關自己完成，不是由他人接手
     end: dict[str, date | None] = {"起始": start, "屆滿": term_end, "屆滿次日": term_end + timedelta(days=1), "喊停": stop, "最遲投票日": date(term_end.year, 5, 31), **{c: start for c in s.given}}
 
     def due(base: date, days: int | None) -> date:
@@ -649,10 +720,12 @@ def play(t: Table, no: int, start: date, stance: dict[str, str], term_end: date 
             day = last if (d.days or 0) <= 1 else due(base, 1)
             rows.append(Row(day, d.organ, d.act, d.basis, "完成"))
             real[code], end[code] = True, day
+            self_done.add(code)
             return day, True
         if how == "拖延":
             rows.append(Row(last, d.organ, d.act, d.basis, "最後一日才完成"))
             real[code], end[code] = True, last
+            self_done.add(code)
             return last, True
         rows.append(Row(last, d.organ, f"未{d.act}", d.basis, "逾期"))
         fb = d.fallback
@@ -688,6 +761,8 @@ def play(t: Table, no: int, start: date, stance: dict[str, str], term_end: date 
         if "short" in conds and not short or "stop" in conds and stop is None or "decide" in conds and stop is not None:
             continue
         if any(real.get(c[7:]) for c in conds if c.startswith("undone:")) or not all(real.get(c[5:]) for c in conds if c.startswith("done:")):
+            continue
+        if any(c[5:] not in self_done for c in conds if c.startswith("self:")) or any(real.get(c[7:]) is False for c in conds if c.startswith("unless:")):
             continue
         if isinstance(x, Step) and x.code not in t.duties:
             missing += [x.code] if t.custom else []
@@ -732,10 +807,10 @@ def _min_judges(t: Table) -> int:
     return 4 if j is None else {"監事會": 3, "評議小組": 3}.get(j[0], 4)
 
 
-def run_md(t: Table, no: int, r: dict, start: date, seats: int, present: int | None, name: str) -> str:
+def run_md(t: Table, no: int, r: dict, start: date, seats: int, present: int | None, name: str, members: int = 8000) -> str:
     s: Scenario = r["scenario"]
     d = lambda x: deadline.roc(x)
-    out = [f"# 憲政危機推演 {no}：{s.title}", "", f"規則：{name}。{s.start}：{d(start)}；任期屆滿：{d(r['term_end'])}。", "",
+    out = [f"# 憲政危機推演 {no}：{s.title}", "", f"規則：{name}。{t.say(s.start)}：{d(start)}；任期屆滿：{d(r['term_end'])}。", "",
            "各方態度：" + "、".join(f"{t.say(k)}{'無法議決一般議案' if v == '流會' else v}" for k, v in r["stance"].items()) + "。", ""]
     if t.base in s.notes:
         out += [f"體制差異：{s.notes[t.base]}", ""]
@@ -743,6 +818,12 @@ def run_md(t: Table, no: int, r: dict, start: date, seats: int, present: int | N
             + ("" if not t.least() or seats >= t.least() else f"**議員總額不足 {t.least()} 人，只能辦理選舉及議決補選所需事項。**")
             + ("" if t.least() or need(need(seats, "1/2"), "過半數") > 2 else f"**沒有規定最低人數：{need(seats, '1/2')} 人到場就能開會，{need(need(seats, '1/2'), '過半數')} 票就能通過。**")
             + (f"實際到場 {present} 人，{'開得成會' if present >= need(seats, '1/2') else '開不成會，須由議會合議的事項一律視為未辦理'}。" if present is not None else ""), ""]
+    if s.vote:
+        come = need(seats, "2/3")
+        yes = need(come, "3/4")
+        out += [f"修章須 {come} 人出席、出席者四分之三同意；以最低出席人數計，{yes} 人同意才會通過，{come - yes + 1} 人反對或 {seats - come + 1} 人缺席就過不了。"
+                f"維持覆議須出席者三分之二同意，以最低開會人數計為 {need(need(seats, '1/2'), '2/3')} 人。", "",
+                f"會員以 {members:,} 人計：百分之三連署為 {need(members, '3/100')} 人；會員投票之有效同意票，至少百分之五為 {need(members, '5/100')} 票，並應多於不同意票。", ""]
     if r["short"]:
         out += [f"可參與審理的評議人員不足 {r['floor']} 人，先補足人數才能議決。", ""]
     out += ["## 二、時間表", "", "| 日期 | 誰 | 做了什麼 | 依據 | 結果 |", "|---|---|---|---|---|"]
@@ -783,13 +864,13 @@ def run_md(t: Table, no: int, r: dict, start: date, seats: int, present: int | N
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="crisis", description="憲政危機推演：斷點體檢及逐日時間表")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list", help="列出十五個情境")
+    sub.add_parser("list", help="列出十六個情境")
 
     def common(p):
         p.add_argument("--system", default="presidential", help="使用本專案哪一種體制之範本；預設 presidential")
         p.add_argument("--table", help="貴會自行填寫之對照表（Markdown）；指定後不使用內建範本")
         p.add_argument("-o", "--output", help="寫入檔案")
-    p = sub.add_parser("check", help="斷點體檢：找出十種缺口，例如沒人接手、互相等待、代行沒有限度")
+    p = sub.add_parser("check", help="斷點體檢：找出十一種缺口，例如沒人接手、互相等待、權力自己說了算")
     common(p)
     p = sub.add_parser("table", help="輸出機關與期限對照表")
     p.add_argument("--blank", action="store_true", help="只留代號及事項，供填入貴會法規")
@@ -803,11 +884,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--judges", type=int, help="扣除應迴避者後，能參與審理之評議委員人數")
     p.add_argument("--stance", nargs="*", default=[], metavar="機關=態度", help="態度為 配合、拖延、拒絕，例如 會長=拒絕 學生議會=拖延")
     p.add_argument("--stop", help="情境一專用：未作成決定即喊停之日期")
+    p.add_argument("--part", type=int, help="情境十六專用：只推演其中一段（1 至 3）；省略時三段依示範日期全部列出")
+    p.add_argument("--members", type=int, default=8000, help="會員總數，用於計算連署及會員投票所需人數；預設 8000")
     common(p)
     ns = ap.parse_args(argv)
     if ns.cmd == "list":
         for k, s in SCENARIOS.items():
-            print(f"{k}　{s.title}（起始日：{s.start}）")
+            print(f"{k}　{s.title}（" + ("以 --part 指定：" + "；".join(f"{i} {x.title.partition('：')[2]}" for i, x in enumerate(s.parts, 1)) if s.parts else f"起始日：{s.start}") + "）")
         return 0
     if ns.table:
         t, name = load(Path(ns.table).read_text(encoding="utf-8-sig")), Path(ns.table).name
@@ -822,7 +905,11 @@ def main(argv: list[str] | None = None) -> int:
     elif ns.cmd == "table":
         text = dump(t, ns.blank)
     else:
-        s = SCENARIOS[ns.no]
+        whole = SCENARIOS[ns.no]
+        if ns.part is not None and not 1 <= ns.part <= len(whole.parts):
+            ap.error(f"情境 {ns.no} " + (f"共 {len(whole.parts)} 段，--part 應為 1 至 {len(whole.parts)}" if whole.parts else "沒有分段，不需要 --part"))
+        if whole.parts and ns.part is None and (ns.start or ns.term_end):
+            ap.error("各段起始日不同；指定 --start 或 --term-end 時，請以 --part 指定其中一段")
         stance = {}
         for x in ns.stance:
             k, _, v = x.partition("=")
@@ -830,17 +917,21 @@ def main(argv: list[str] | None = None) -> int:
                 ap.error(f"「{x}」應寫成 機關=配合、機關=拖延 或 機關=拒絕")
             stance[k] = v
         try:
-            start = deadline.parse_date(ns.start or s.default)
+            given = deadline.parse_date(ns.start) if ns.start else None
             end = deadline.parse_date(ns.term_end) if ns.term_end else None
             stop = deadline.parse_date(ns.stop) if ns.stop else None
         except ValueError:
             ap.error("日期格式應為 2027-05-18 或 116-05-18")
         if stop and ns.no != 1:
             ap.error("--stop 僅適用於情境一")
-        ns.seats = s.seats if ns.seats is None else ns.seats
-        if ns.seats < 1 or ns.present is not None and not 0 <= ns.present <= ns.seats:
-            ap.error("--seats 應為一以上，--present 不得超過議員總額")
-        text = run_md(t, ns.no, play(t, ns.no, start, stance, end, ns.seats, ns.present, ns.judges, stop), start, ns.seats, ns.present, name)
+        pages = []
+        for part in ([ns.part] if ns.part or not whole.parts else range(1, len(whole.parts) + 1)):
+            s = scene(ns.no, part)
+            start, seats = given or deadline.parse_date(s.default), s.seats if ns.seats is None else ns.seats
+            if seats < 1 or ns.members < 1 or ns.present is not None and not 0 <= ns.present <= seats:
+                ap.error("--seats 及 --members 應為一以上，--present 不得超過議員總額")
+            pages.append(run_md(t, ns.no, play(t, ns.no, start, stance, end, seats, ns.present, ns.judges, stop, part), start, seats, ns.present, name, ns.members))
+        text = "\n".join(pages)
     if ns.output:
         Path(ns.output).write_text(text, encoding="utf-8")
         print(f"已寫入 {ns.output}。")
