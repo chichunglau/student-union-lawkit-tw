@@ -40,10 +40,12 @@ metadata:
    | 函（致學校） | `assets/letter-to-school.md` |
    | 函（不利決定） | `assets/letter-decision.md` |
    | 函（參加程序並保留異議） | `assets/letter-objection.md` |
+   | 函（請求更正不實內容） | `assets/letter-correction.md` |
    | 公告 | `assets/notice.md` |
    | 公告（案件未作成決定而終結） | `assets/notice-closure.md` |
    | 開會通知單 | `assets/meeting.md` |
    | 簽 | `assets/memo.md` |
+   | 簽（提告評估表） | `assets/litigation-assessment.md`；填寫前先讀 `references/litigation-guide.md` |
    | 令 | `assets/decree.md` |
    | 會議紀錄 | `assets/minutes.md` |
 
@@ -68,6 +70,7 @@ metadata:
 - [ ] 日期、文號、金額、姓名均由使用者提供，或已列為待填
 - [ ] 附件名稱、份數與內文一致
 - [ ] 公告未揭露個人資料
+- [ ] 沒有寫「保留法律追訴權」；也沒有以本會名義「提出告訴」
 
 ## 交付
 

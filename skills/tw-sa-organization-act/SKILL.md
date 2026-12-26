@@ -72,4 +72,5 @@ metadata:
 - `references/wording.md`：用字用語。
 - `references/format.md`：條文體例。
 - `references/legal-boundaries.md`：法源及自治界限。
+- `references/litigation-guide.md`：撰寫訴訟及報案條文時閱讀；說明誰是被害人、告訴期限及會費界限。
 - `references/constitutional-gate.md`：防違憲關卡、五步審查及攔截事項。

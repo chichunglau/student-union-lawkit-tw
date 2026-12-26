@@ -24,8 +24,9 @@ SHARED = ["workflow.md", "clarity.md", "constitutional-gate.md", "wording.md", "
 SHARED_FOR = {k: ["constitutional-gate.md", "wording.md", "legal-boundaries.md"] for k in ("tw-sa-official-document", "tw-sa-judgment", "tw-sa-rights-case")}
 # 只供部分技能使用的共用文件
 EXTRA = {"tw-sa-charter": ["governance-models.md", "contested-clauses.md"], "tw-sa-law-planner": ["governance-models.md", "contested-clauses.md", "governance-scenarios.md"],
-         "tw-sa-crisis-drill": ["crisis-drills.md", "contested-clauses.md"], "tw-sa-rights-case": ["rights-case-guide.md"],
-         "tw-sa-organization-act": ["governance-scenarios.md"], "tw-sa-law-review": ["contested-clauses.md", "governance-scenarios.md", "crisis-drills.md"]}
+         "tw-sa-crisis-drill": ["crisis-drills.md", "contested-clauses.md"], "tw-sa-rights-case": ["rights-case-guide.md", "litigation-guide.md"],
+         "tw-sa-official-document": ["litigation-guide.md"],
+         "tw-sa-organization-act": ["governance-scenarios.md", "litigation-guide.md"], "tw-sa-law-review": ["contested-clauses.md", "governance-scenarios.md", "crisis-drills.md"]}
 VARIANTS = {**{k: f for k, (_, _, f) in SYSTEMS.items() if f}, DIVISION: DIVISION_FILE}
 ASSETS = {
     "tw-sa-charter": ["01-charter.md"],
@@ -35,10 +36,10 @@ ASSETS = {
     "tw-sa-finance-act": ["07-finance-act.md"],
     "tw-sa-special-act": ["08-special-act.md"],
     "tw-sa-subordinate-regulation": ["09-regulation-order.md", "14-office-rules.md", "15-equipment-loan-order.md"],
-    "tw-sa-official-document": ["letter-to-school.md", "letter-decision.md", "letter-objection.md", "notice.md", "notice-closure.md", "meeting.md", "memo.md", "decree.md", "minutes.md"],
+    "tw-sa-official-document": ["letter-to-school.md", "letter-decision.md", "letter-objection.md", "letter-correction.md", "notice.md", "notice-closure.md", "meeting.md", "memo.md", "litigation-assessment.md", "decree.md", "minutes.md"],
     "tw-sa-judgment": ["judgment-annul.md", "judgment-conflict.md", "ruling-dismiss.md", "ruling-provisional.md"],
     "tw-sa-crisis-drill": ["letter-objection.md", "notice-closure.md", "ruling-provisional.md"],
-    "tw-sa-rights-case": ["18-rights-case-act.md", "rights-receipt.md", "rights-transfer.md", "rights-closure.md"],
+    "tw-sa-rights-case": ["18-rights-case-act.md", "rights-receipt.md", "rights-transfer.md", "rights-closure.md", "litigation-assessment.md", "letter-correction.md"],
 }
 SCRIPTS = {"tw-sa-law-planner": [], "tw-sa-charter": ["lawlint.py", "deadline.py"], "tw-sa-law-review": ["lawlint.py", "deadline.py", "crisis.py"], "tw-sa-crisis-drill": ["crisis.py", "deadline.py", "lawlint.py"], "tw-sa-amendment": ["lawlint.py", "lawcompare.py"],
            "tw-sa-official-document": ["lawlint.py", "doclint.py"], "tw-sa-rights-case": ["deadline.py", "lawlint.py", "doclint.py"], "tw-sa-judgment": ["lawlint.py", "doclint.py"]}

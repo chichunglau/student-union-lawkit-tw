@@ -100,6 +100,10 @@ CASES = [
     ("L318", "屆期未返還者，停止其申請補助之資格至返還之日止。", "屆期未返還者，停止其申請補助之資格至返還之日止，最長一年。"),
     ("L318", "罷免案通過者，被罷免人二年內不得登記為候選人。", "會計憑證應保存二年，保管人不得提前銷毀。"),
     ("L310", "補助之申請另定之。", "補助之申請期限，由行政中心以辦法定之。"),
+    ("L324", "本會之訴訟，由會長全權決定。", "本會提起訴訟者，應經學生議會議決。"),
+    ("L324", "會長得代表本會提起訴訟。", "會長得逕向警察機關報案，並應自報案之翌日起七日內向學生議會報告。"),
+    ("L324", "會長得委任律師。", "會長得代表本會簽訂契約。"),
+    ("L325", "本會得對侵占會費者提出告訴。", "本會之報案不代替被害人之告訴。"),
 ]
 
 
@@ -351,6 +355,13 @@ C_CASES = [
     ("C530", "本條不得修正。", "本條於選舉公告後至結果公告之日止，不得修正。"),
     ("C531", "會長選舉結果公告之翌日起，至新任會長就任前一日止，學生議會不得審議新提出之議案。", "學生議會於交接期間，不得審議涉及機關組織或職權之法律案。"),
     ("C531", "已提出者，由議長併案交付表決，並予否決。", "規範同一事項之議案，得併案討論；否決議案，應逐案表決。"),
+    ("C532", "會長認為言論損害本會者，應即對發文之會員提起告訴。", "本會不得因會員批評本會而提告。"),
+    ("C532", "本會對指稱本會幹部為特定政黨側翼之會員，應一律提告。", "他人散布關於本會之具體事實，經查證為不實者，經學生議會出席議員三分之二以上同意，本會得提起訴訟。"),
+    ("C503", "會員不得從事政治活動。", "本會不得就會員之政治立場提起訴訟。"),
+    ("C532", "會長應對抹黑本會之貼文提起訴訟。", "本會人員認他人言論侵害其個人權利者，應以個人名義依國家法律處理，並不得使用本會經費。"),
+    ("C533", "會長因執行職務遭批評，得以會費支付其個人提起訴訟之律師費。", "本會人員因執行本會法規所定職務成為被告者，經學生議會同意，得由本會經費補助其律師費。"),
+    ("C533", "幹部個人之訴訟費用由本會負擔。", "本會活動經費得補助會員個人參加競賽之報名費。"),
+    ("C511", "會員對本會提起訴訟者，停止其借用器材之資格。", "本會各機關不得以會員對本會提出訴訟為由，停止其申請補助之資格。"),
     ("C531", "新任會長就任前，不得召開學生議會會議。", "交接期間通過之自治法律，其施行日期不得早於新任會長就任之翌日起第三十日。"),
 ]
 
@@ -504,6 +515,8 @@ def test_documents_cover_scaffold_and_types():
     ("D709", "letter-to-school", "一、依本會組織章程第三十九條第一項規定辦理。", "一、請相關單位儘速辦理。"),
     ("D710", "notice", "依據：", "聯絡：0912345678\n\n依據："),
     ("D712", "letter-decision", "四、不服本決定者，得依評議程序法第三條第一項規定，自收受本函之翌日起三十日內，以書面向本會評議委員會聲請評議。", "四、本案業已確定。"),
+    ("D714", "letter-correction", "六、本函不影響台端之會員權利、申請補助及擔任職務之資格。", "六、本會保留法律追訴權。"),
+    ("D714", "litigation-assessment", "一、報案者，奉核後由會長辦理", "一、由本會提出告訴，奉核後由會長辦理"),
     ("D713", "judgment-annul", "活動經費補助辦法第十二條第一項第三款", "活動經費補助辦法第九十九條第一項第三款"),
     ("J801", "judgment-annul", "## 事實", "## 經過"),
     ("J802", "judgment-annul", "一、原決定撤銷。", "一、因為違反規定，原決定撤銷。"),
@@ -813,7 +826,7 @@ def test_contested_citations_exist():
     """推演所引範本條次，須存在於所標示之體制。"""
     names = {"半總統制": "semi-presidential", "議會內閣制": "cabinet", "混合制": "hybrid"}
     lines = re.findall(r"^\*\*範本\*\*　(.+)$", CONTESTED, re.M)
-    assert len(lines) == len(re.findall(r"^### \d+　", CONTESTED, re.M)) == 30
+    assert len(lines) == len(re.findall(r"^### \d+　", CONTESTED, re.M)) == 31
     seen = 0
     for line in lines:
         for part in line.split("；"):
@@ -954,7 +967,7 @@ def test_gaps_found_by_scenarios_are_closed():
         if s != "assembly":  # 理事會之總額另定於組織章程第十六條
             assert "不計入組成人員總數" in get("organization", 15), s
         ext = parse(scaffold.system_text("external", s))
-        assert len(ext.articles) == 20, s
+        assert len(ext.articles) == 25, s
 
 
 def test_own_corrections_do_not_trip_external_rules():
@@ -1063,7 +1076,7 @@ def _plain_text(o):
 
 def test_every_block_has_at_least_two_remedies():
     blocks = {c for c, r in ALL_RULES.items() if r[0] == BLOCK}
-    doubts = {"L313", "L319", "L320", "L321", "L322", "L323"}
+    doubts = {"L313", "L319", "L320", "L321", "L322", "L323", "L324", "L325"}
     assert set(remedy.REMEDIES) == blocks | doubts | DRILL
     for code in blocks | doubts | DRILL:
         opts = remedy.options(code)
@@ -1093,6 +1106,9 @@ def test_remedies_pass_the_gate_themselves(code):
     ("C530", "本法非經議員總額五分之四以上同意，不得修正或廢止。", "門檻回歸章程"),
     ("C531", "已提出者，由議長併案交付表決，並予否決。", "逐案表決並載明理由"),
     ("L323", "學生議會得凍結行政中心之預算。", "以報告義務取代凍結"),
+    ("C532", "幹部遭留言攻擊者，得提告。", "由本人決定"),
+    ("C533", "幹部因執行職務被告者，其律師費由會費支付。", "執行職務之定額補助"),
+    ("C511", "對本會提告者，停止其會員權利。", "刪除不利效果"),
 ])
 def test_recommendation_follows_the_wording(code, source, first):
     top = remedy.options(code, source)[0]
@@ -1786,3 +1802,76 @@ def test_rights_skill_does_not_investigate():
     skill = (ROOT / "skills/tw-sa-rights-case/SKILL.md").read_text(encoding="utf-8")
     assert "只協助移送，不協助調查" in skill and "請核對貴校學生申訴規定" in skill and "不協助找出申訴人" in skill
     assert "不請她把照片傳過來" in RIGHTS and "不等於向學校申訴" in RIGHTS
+
+
+# ---- 提告評估 ----
+LAWSUIT = (ROOT / "shared/litigation-guide.md").read_text(encoding="utf-8")
+
+
+def test_lawsuit_dates_are_computed():
+    from datetime import date
+    rows = re.findall(r"(\d+年\d+月\d+日)<!--(\d{4}-\d\d-\d\d)\+(\d+)-->", LAWSUIT)
+    assert len(rows) >= 9
+    for shown, start, days in rows:
+        raw, end = deadline.within(date.fromisoformat(start), int(days))
+        assert raw == end and deadline.roc(end, False) == shown, (shown, start, days)
+        if int(days) > 180:  # 六個月以月計算，日數須與對應日一致
+            s = date.fromisoformat(start)
+            assert end == date(s.year + (s.month + 5) // 12, (s.month + 5) % 12 + 1, s.day), shown
+    assert "要十票" in LAWSUIT and -(-14 * 2 // 3) == 10
+
+
+def test_lawsuit_guide_structure_and_citations():
+    kinds = re.findall(r"^\| (\d+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|", LAWSUIT, re.M)
+    assert [k[0] for k in kinds] == [str(n) for n in range(1, 16)]
+    parts = re.split(r"^### \d+　", LAWSUIT, flags=re.M)[1:]
+    assert len(parts) == 5 and all(f in p for p in parts for f in ("**情境**", "**推演**", "**處理**", "**範本**"))
+    laws = {short_name(x.title): x for x in (parse(scaffold.system_text(k, "presidential")) for k in scaffold.TEMPLATES)}
+    seen, last = 0, None
+    for line in re.findall(r"^\*\*範本\*\*　(.+)$", LAWSUIT, re.M):
+        law = None
+        for part in re.split("[；、]", line):
+            law = laws[next((n for n in laws if part.startswith(n)), short_name(law.title) if law else None)]
+            for art, par in re.findall(r"(?:第([一二三四五六七八九十]+)條)?(?:第([一二三四五六七八九十]+)項)?", part):
+                if art:
+                    last = next(x for x in law.articles if x.num == cn2int(art))
+                    seen += 1
+                if par:
+                    assert len(last.paras) >= cn2int(par), (line, last.num, par)
+    assert seen >= 14
+
+
+def test_lawsuit_public_cases_are_anonymous():
+    body = LAWSUIT[LAWSUIT.index("## 公開案例"):LAWSUIT.index("## 需要貴會自行決定的數字")]
+    assert not re.search(r"[\u4e00-\u9fff]{2,8}(?:大學|科大|學院)(?!法)|https?://|[\u4e00-\u9fff]姓|第[一二三四五六七八九十]+屆|Dcard|塔綠班", body)
+    assert body.count("\n| ") == 7 and "未查得判決" in body and "只看得到部分留言" in body
+
+
+def test_political_labels_are_treated_alike():
+    """同一標準：工具包不得只替某一立場說話，也不點名政黨。"""
+    for text in (LAWSUIT, CONTESTED[CONTESTED.index("### 31　"):], DRILLS[DRILLS.index("**旁邊的另一條線"):][:600]):
+        assert not re.search(r"民進黨|國民黨|民眾黨|共產黨|塔綠班", text)
+    assert "把對方的政治立場換成相反的，結論要一樣" in LAWSUIT
+
+
+@pytest.mark.parametrize("sysname", list(system.SYSTEMS))
+def test_lawsuit_rules_hold_in_every_system(sysname):
+    get = lambda n, key="external": next(x for x in parse(scaffold.system_text(key, sysname)).articles if x.num == n).body()
+    house = "會員代表大會" if sysname == "assembly" else "學生議會"
+    head = "分會長" if sysname == "federal" else "會長"
+    assert "不代替被害人之告訴" in get(20) and f"應經{house}議決" in get(20) and "視為同意" in get(20)
+    assert f"{head}為行為人、相對人或被害人者，由議長代表" in get(21) and "由本人決定" in get(21)
+    assert "不得使用本" in get(22) and "三萬元為限" in get(22) and "三十日內返還" in get(22)
+    assert "政治立場、政黨名稱" in get(23) and "三分之二以上同意" in get(23) and "選舉公告之日起至結果公告之日止" in get(23)
+    assert "支付命令" in get(24) and "列入移交清冊" in get(24)
+    assert "以個人名義提出告訴" in get(20, "finance") and "第二十二條第三項" in get(20, "finance")
+    assert "附案件登記表" in get(6, "handover")
+    assert "由議長代表" in get(11, "charter")  # 章程規定會長代表本會，例外須有章程依據
+
+
+def test_union_never_files_a_criminal_complaint_itself():
+    """條文及文書只寫報案；告訴由被害人提出。"""
+    for f in [*(ROOT / "templates").glob("*.md"), *(ROOT / "documents").glob("*.md")]:
+        assert not re.search(r"本會(?:應|得)[^。；]{0,10}提出告訴", f.read_text(encoding="utf-8")), f.name
+    skill = (ROOT / "skills/tw-sa-rights-case/SKILL.md").read_text(encoding="utf-8")
+    assert "不預測勝訴機率" in skill and "不協助找出匿名者的身分" in skill

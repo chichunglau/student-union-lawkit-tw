@@ -68,6 +68,8 @@ DOCUMENTS = {
     "rights-receipt": "rights-receipt.md",
     "rights-transfer": "rights-transfer.md",
     "rights-closure": "rights-closure.md",
+    "litigation": "litigation-assessment.md",
+    "letter-correction": "letter-correction.md",
     "notice": "notice.md",
     "notice-closure": "notice-closure.md",
     "meeting": "meeting.md",
