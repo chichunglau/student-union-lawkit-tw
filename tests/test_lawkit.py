@@ -89,6 +89,9 @@ CASES = [
     ("L320", "臨時委員由秘書長派任，總人數不得超過四人。", "會長不得擔任評議委員或選舉委員。"),
     ("L320", "會長任命召集委員，並由其召開會議。", "議長出缺時，由選舉委員會主任委員代行會長職權。"),
     ("L313", "研究生不屬本會會員。", "研究生為議員候選人者，以研究所為選舉區。"),
+    ("L313", "本校進修部學生不得加入本會。", "進修部學生不得參加日間部之迎新宿營。"),
+    ("L313", "進修部學生不得參加本會選舉。", "日間部議員不得參與進修部議員之補選投票。"),
+    ("L313", "本會會員不含在職專班學生。", "會員不包括交換生。"),
     ("L314", "本法未規定者，準用公職人員選舉罷免法。", "本法未規定者，準用內政部訂定之會議規範。"),
     ("L314", "會長出缺之處理，依憲政慣例辦理。", "會長出缺之處理，依組織章程第十五條規定辦理。"),
     ("L315", "候選人前一學期操行成績應達八十分以上。", "候選人應已於本校完成一學期以上之修業。"),
@@ -1198,6 +1201,18 @@ def test_disguised_lifetime_types_are_anonymous():
 
 
 # ---- 會員範圍 ----
+def test_limited_membership_is_discouraged_not_blocked():
+    """限定學制：顯示「不建議」並說明依據，不得攔截；說明應同時寫出不建議及不禁止之理由。"""
+    from lawkit.lawlint import RULES, WARN
+    level, title, why = RULES["L313"][:3]
+    assert level == WARN and title.startswith("不建議")
+    for want in ("大學法第三十三條第二項、第三項", "專科學校法第四十二條", "運作原則第二點", "青年發展署", "行政指導", "不拒絕定稿"):
+        assert want in why, want
+    body = (ROOT / "shared/contested-clauses.md").read_text(encoding="utf-8")
+    body = body[body.index("### 20　"):body.index("### 21　")]
+    assert "**為什麼不建議**" in body and "**為什麼不禁止**" in body and "組織規程" in body and "這一點是由條文推論" in body and "不應採用" not in body
+
+
 def _charter_of(title, *arts):
     body = "\n\n".join(f"### 第{int2cn(i)}條（要旨）\n\n{x}" for i, x in enumerate(["本章程依大學法第三十三條第二項規定制定之。", *arts, "本章程自公布日施行。"], 1))
     return parse(f"# {title}\n\n{body}\n")
