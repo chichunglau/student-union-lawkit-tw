@@ -1703,7 +1703,7 @@ def test_members_reports_and_handover_rules_hold_in_every_system(sysname):
     assert ("臨時" in six) == (sysname != "two-branch")  # 二權制以抽籤組成評議小組，沒有臨時評議委員
     assert "會員資格查驗日期" in get(12, "organization")
     e = get(19, "election")
-    for want in ("向選舉委員會檢舉", "收受當日移送選舉委員會，並不得自行調查", "二日內，決定是否受理", "載明理由", "是否影響候選人登記", "不得以公告要求會員停止討論"):
+    for want in ("向選舉委員會檢舉", "收受當日移送選舉委員會，並不得自行調查", "二日內，決定是否受理", "載明理由", "是否影響候選人登記", "不得以公告要求會員停止討論", "不影響受侵害之人以個人名義"):
         assert want in e, want
     h = get(16, "handover")
     assert "不得命移交人、監交人或接收人停止移交" in h and "其他移交人仍應依第五條所定期限" in h
