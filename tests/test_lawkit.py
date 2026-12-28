@@ -104,6 +104,9 @@ CASES = [
     ("L324", "會長得代表本會提起訴訟。", "會長得逕向警察機關報案，並應自報案之翌日起七日內向學生議會報告。"),
     ("L324", "會長得委任律師。", "會長得代表本會簽訂契約。"),
     ("L325", "本會得對侵占會費者提出告訴。", "本會之報案不代替被害人之告訴。"),
+    ("L326", "評議委員須具公共事務參與經驗並受主任委員認可。", "評議委員由會長提名，經學生議會同意後任命之。"),
+    ("L326", "候選人應經會長認可。", "幹部請假應經部長核可。"),
+    ("C503", "會員不得批評選舉委員會。", "本會不得對批評選舉委員會之會員為懲處。"),
 ]
 
 
@@ -361,6 +364,9 @@ C_CASES = [
     ("C532", "會長應對抹黑本會之貼文提起訴訟。", "本會人員認他人言論侵害其個人權利者，應以個人名義依國家法律處理，並不得使用本會經費。"),
     ("C533", "會長因執行職務遭批評，得以會費支付其個人提起訴訟之律師費。", "本會人員因執行本會法規所定職務成為被告者，經學生議會同意，得由本會經費補助其律師費。"),
     ("C533", "幹部個人之訴訟費用由本會負擔。", "本會活動經費得補助會員個人參加競賽之報名費。"),
+    ("C534", "批評選舉委員會者，依法論處。", "選務人員認他人言論侵害其個人權利者，由本人以個人名義依國家法律處理。"),
+    ("C534", "不得未經查證散布不實謠言，影響選舉委員會之中立地位及選務人員之聲譽，違者依法論處。", "選舉委員會不得以公告要求會員停止討論或評論其決定。"),
+    ("C534", "散布影響本會聲譽之言論者，送請本校懲處。", "冒用選舉委員會名義散布訊息者，選舉委員會應移送本校處理。"),
     ("C511", "會員對本會提起訴訟者，停止其借用器材之資格。", "本會各機關不得以會員對本會提出訴訟為由，停止其申請補助之資格。"),
     ("C531", "新任會長就任前，不得召開學生議會會議。", "交接期間通過之自治法律，其施行日期不得早於新任會長就任之翌日起第三十日。"),
 ]
@@ -1076,7 +1082,7 @@ def _plain_text(o):
 
 def test_every_block_has_at_least_two_remedies():
     blocks = {c for c, r in ALL_RULES.items() if r[0] == BLOCK}
-    doubts = {"L313", "L319", "L320", "L321", "L322", "L323", "L324", "L325"}
+    doubts = {"L313", "L319", "L320", "L321", "L322", "L323", "L324", "L325", "L326"}
     assert set(remedy.REMEDIES) == blocks | doubts | DRILL
     for code in blocks | doubts | DRILL:
         opts = remedy.options(code)
@@ -1381,6 +1387,9 @@ def test_one_side_can_decide_alone():
     assert total == 10 and crisis.need(10, "過半數") == 6 and rows == [("會長", 7, True, True), ("學生議會", 3, False, False)]
     total, rows = crisis.blocs("會長3、學生議會3", "過半數", "1/2")
     assert total == 6 and crisis.need(6, "過半數") == 4 and not any(alone for _, _, alone, _ in rows)
+    total, rows = crisis.blocs("會長3、學生議會3、會長派任臨時委員2", "過半數", "1/2")  # 扣除二名非會員，結果不變
+    assert total == 8 and crisis.need(8, "過半數") == 5 and crisis.need(5, "1/2") == 3 and rows[0] == ("會長", 5, True, True)
+    assert "| 8 | 5 |" in DRILLS and "即使把不合格的人扣掉，結果也沒有改變" in DRILLS
     assert crisis.need(6, "1/2") == 3 and crisis.need(6, "過半數") > 3  # 寫「過半數」才不會兩案都通過
     assert crisis.blocs("會長提名並經學生議會同意7", "2/3", "過半數") == (7, [])
 
@@ -1683,6 +1692,30 @@ def test_gaps_found_by_drills_are_closed(sysname):
     h = lambda n: get(n, "handover")
     assert "通知" in h(4) and "設立人" in h(8) and "代行監交人之職務" in h(12) and "決定是否移交" in h(16) and "決議無效" in h(16)
     assert "草案應與現行法規分開登載" in get(28, "standards")
+
+
+@pytest.mark.parametrize("sysname", list(system.SYSTEMS))
+def test_members_reports_and_handover_rules_hold_in_every_system(sysname):
+    """任職資格、檢舉受理、違規公告及移交保護，各體制均應有相同規定。"""
+    get = lambda n, key="charter": next(x for x in parse(scaffold.system_text(key, sysname)).articles if x.num == n).body()
+    six = get(6)
+    assert "以會員擔任為限" in six and "會員資格查驗日期" in six and "不生效力" in six and "不計入會議人數" in six
+    assert ("臨時" in six) == (sysname != "two-branch")  # 二權制以抽籤組成評議小組，沒有臨時評議委員
+    assert "會員資格查驗日期" in get(12, "organization")
+    e = get(19, "election")
+    for want in ("向選舉委員會檢舉", "收受當日移送選舉委員會，並不得自行調查", "二日內，決定是否受理", "載明理由", "是否影響候選人登記", "不得以公告要求會員停止討論"):
+        assert want in e, want
+    h = get(16, "handover")
+    assert "不得命移交人、監交人或接收人停止移交" in h and "其他移交人仍應依第五條所定期限" in h
+
+
+def test_scenario_one_lists_what_is_unverified():
+    """情境 1 之補充均來自公開貼文：推定及單方說法應註明，不得再寫成「沒有人提告」。"""
+    part = DRILLS[DRILLS.index("### 1　"):DRILLS.index("### 2　")]
+    assert "推定" in part and "二者均未查證" in part and "這是單方說法" in part and "沒有人宣布提告" not in part
+    assert "誰告誰、為了什麼事、判決怎麼寫，都沒有查得" in part
+    guide = (ROOT / "shared/litigation-guide.md").read_text(encoding="utf-8")
+    assert "事後有留言自稱勝訴" in guide and "不列入以下歸納" in guide
 
 
 def test_custom_table_uses_its_own_rules(capsys):
