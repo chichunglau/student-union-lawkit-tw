@@ -1733,6 +1733,54 @@ def test_scenario_one_lists_what_is_unverified():
     assert "事後有留言自稱勝訴" in guide and "不列入以下歸納" in guide
 
 
+def test_term_links_point_to_official_sites(capsys):
+    """術語查詢連結：網址編碼正確、只連政府網站，指引所列網站及詞語連結與程式一致。"""
+    from urllib.parse import unquote, urlsplit
+    from lawkit import terms
+    guide = (ROOT / "shared/term-sites.md").read_text(encoding="utf-8")
+    for s in terms.SITES:
+        assert urlsplit(s.home).scheme == "https" and urlsplit(s.home).hostname.endswith((".gov.tw", ".edu.tw")), s.name
+        assert s.home in guide, s.name
+    hrefs = re.findall(r"\[([^\]]+)\]\((https://[^)]+)\)", guide)
+    words = [(w, u) for w, u in hrefs if any(k in u for k in ("TXT=", "query_term=", "&word="))]
+    assert len(words) == 14
+    known = {w: {u for _, u in terms.links(w)} for w, _ in words}
+    law = (ROOT / "templates/06-adjudication-procedure-act.md").read_text(encoding="utf-8")
+    six = law[law.index("### 第六條"):law.index("### 第七條")]
+    assert "四、同一聲請人就同一事件，已經評議委員會作成決定" in six and "評議程序法第六條第一項第四款" in guide
+    assert "利害關係人" not in law and "暫時處分" in law
+    for w, u in words:
+        assert u in known[w] and w in unquote(u), w
+    assert cli.main(["term", "失所附麗", "失所附麗", "A&B"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("■ 失所附麗") == 1 and "A%26B" in out and "以會內法規為準" in out
+    assert cli.main(["term", "--for", "公文"]) == 0
+    out = capsys.readouterr().out
+    assert "文書處理手冊" in out and "裁判書用語辭典" not in out
+    assert terms.links("備查", "公文")[0][0].owner == "教育部" and terms.links("系爭", "裁判")[0][0].name == "裁判書用語辭典"
+    assert cli.main(["term", "備查", "--for", "公文", "--json"]) == 0
+    assert [x["owner"] for x in json.loads(capsys.readouterr().out)["備查"]] == ["教育部", "國家教育研究院"]
+
+
+def test_term_open_uses_one_page_per_word(monkeypatch, capsys):
+    from lawkit import terms
+    opened = []
+    monkeypatch.setattr(terms.webbrowser, "open", lambda u: opened.append(u))
+    assert cli.main(["term", "舉證責任", "備查", "--open"]) == 0
+    assert len(opened) == 2 and all(u.startswith("https://terms.judicial.gov.tw/") for u in opened)
+    with pytest.raises(SystemExit):
+        cli.main(["term", "--open"])
+
+
+@pytest.mark.parametrize("name", ["tw-sa-official-document", "tw-sa-judgment", "tw-sa-rights-case"])
+def test_writing_skills_carry_the_term_guide(name):
+    d = ROOT / "skills" / name
+    assert (d / "references/term-sites.md").exists() and (d / "scripts/terms.py").exists()
+    assert "references/term-sites.md" in (d / "SKILL.md").read_text(encoding="utf-8")
+    guide = (d / "references/term-sites.md").read_text(encoding="utf-8")
+    assert "辭典不是法源" in guide and "不得自行編寫解釋" in guide and "姓名、學號或案情" in guide
+
+
 def test_custom_table_uses_its_own_rules(capsys):
     """自訂對照表：不得把範本的條次當成貴會的規定；沒有期限者可以一直拖；缺漏之步驟應列出。"""
     f = ROOT / "examples/crisis-table.md"

@@ -6,7 +6,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import __version__, crisis, deadline, doclint, export, lawcompare, lawlint, prompt, scaffold, system
+from . import __version__, crisis, deadline, doclint, export, lawcompare, lawlint, prompt, scaffold, system, terms
 
 TARGETS = {
     "claude": ".claude/skills",
@@ -48,6 +48,8 @@ def main(argv: list[str] | None = None) -> int:
         return deadline.main(argv[1:])
     if argv[:1] == ["crisis"]:
         return crisis.main(argv[1:])
+    if argv[:1] == ["term"]:
+        return terms.main(argv[1:])
     ap = argparse.ArgumentParser(prog="lawkit", description="臺灣學生自治法規撰寫工具包")
     ap.add_argument("--version", action="version", version=__version__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -57,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("doc", help="檢核公文及裁判書", add_help=False)
     sub.add_parser("deadline", help="計算「自某日之翌日起若干日內」之末日", add_help=False)
     sub.add_parser("crisis", help="憲政危機推演：斷點體檢及逐日時間表", add_help=False)
+    sub.add_parser("term", help="產生公文及裁判用語之官方網站查詢連結", add_help=False)
     p = sub.add_parser("new", help="由範本建立法規草案、公文或裁判書")
     p.add_argument("kind", choices=["all", *scaffold.TEMPLATES, *scaffold.DOCUMENTS], help="類型；all 為整套十八部法規")
     p.add_argument("--school", required=True, help="學校全銜，例如「國立範例大學」")

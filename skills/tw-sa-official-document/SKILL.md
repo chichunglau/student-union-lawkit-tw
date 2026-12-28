@@ -51,7 +51,8 @@ metadata:
 
 3. 先寫主旨。寫不進一百二十字，表示一份公文處理了兩件事，拆開。
 4. 再寫說明：依據、事實、理由、附件，每項一個意思。
-5. 檢核。能執行程式者：
+5. 不確定的稱謂、期望語或准駁語，依 `references/term-sites.md` 開啟官方網站查對；能執行程式者用 `python scripts/terms.py 詞語 --for 公文` 取得連結。無法開啟網頁時，把連結列入待確認事項，不自行編寫解釋。
+6. 檢核。能執行程式者：
 
    ```
    python scripts/doclint.py 函.md --laws 法規資料夾 --level info
@@ -83,4 +84,5 @@ metadata:
 - `references/document-writing.md`：文別、段落、期望語、稱謂及情境對照。
 - `references/constitutional-gate.md`：防違憲關卡。
 - `references/wording.md`：用字用語。
+- `references/term-sites.md`：公文用語查詢網站；遇到不確定的用語時閱讀。
 - `references/legal-boundaries.md`：法源及自治界限。

@@ -24,8 +24,8 @@ SHARED = ["workflow.md", "clarity.md", "constitutional-gate.md", "wording.md", "
 SHARED_FOR = {k: ["constitutional-gate.md", "wording.md", "legal-boundaries.md"] for k in ("tw-sa-official-document", "tw-sa-judgment", "tw-sa-rights-case")}
 # 只供部分技能使用的共用文件
 EXTRA = {"tw-sa-charter": ["governance-models.md", "contested-clauses.md"], "tw-sa-law-planner": ["governance-models.md", "contested-clauses.md", "governance-scenarios.md"],
-         "tw-sa-crisis-drill": ["crisis-drills.md", "contested-clauses.md"], "tw-sa-rights-case": ["rights-case-guide.md", "litigation-guide.md"],
-         "tw-sa-official-document": ["litigation-guide.md"],
+         "tw-sa-crisis-drill": ["crisis-drills.md", "contested-clauses.md"], "tw-sa-rights-case": ["rights-case-guide.md", "litigation-guide.md", "term-sites.md"],
+         "tw-sa-official-document": ["litigation-guide.md", "term-sites.md"], "tw-sa-judgment": ["term-sites.md"],
          "tw-sa-organization-act": ["governance-scenarios.md", "litigation-guide.md"], "tw-sa-law-review": ["contested-clauses.md", "governance-scenarios.md", "crisis-drills.md"]}
 VARIANTS = {**{k: f for k, (_, _, f) in SYSTEMS.items() if f}, DIVISION: DIVISION_FILE}
 ASSETS = {
@@ -42,7 +42,7 @@ ASSETS = {
     "tw-sa-rights-case": ["18-rights-case-act.md", "rights-receipt.md", "rights-transfer.md", "rights-closure.md", "litigation-assessment.md", "letter-correction.md"],
 }
 SCRIPTS = {"tw-sa-law-planner": [], "tw-sa-charter": ["lawlint.py", "deadline.py"], "tw-sa-law-review": ["lawlint.py", "deadline.py", "crisis.py"], "tw-sa-crisis-drill": ["crisis.py", "deadline.py", "lawlint.py"], "tw-sa-amendment": ["lawlint.py", "lawcompare.py"],
-           "tw-sa-official-document": ["lawlint.py", "doclint.py"], "tw-sa-rights-case": ["deadline.py", "lawlint.py", "doclint.py"], "tw-sa-judgment": ["lawlint.py", "doclint.py"]}
+           "tw-sa-official-document": ["lawlint.py", "doclint.py", "terms.py"], "tw-sa-rights-case": ["deadline.py", "lawlint.py", "doclint.py", "terms.py"], "tw-sa-judgment": ["lawlint.py", "doclint.py", "terms.py"]}
 
 
 def asset(name: str) -> Path:

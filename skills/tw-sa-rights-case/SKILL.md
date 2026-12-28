@@ -84,6 +84,7 @@ metadata:
 ## 必讀
 
 - `references/rights-case-guide.md`：時間表、分流、同意書、大專與高中的差別，以及六個情境。
+- `references/term-sites.md`：公文及裁判用語查詢網站；看不懂學校或法院來文，或寫通知遇到不確定的用語時閱讀。
 - `references/litigation-guide.md`：十五種案件、期限、八個問題及五個推演題；只在使用者詢問提告或收到法院文書時閱讀。
 - `assets/18-rights-case-act.md`：《學生權益案件處理通則》範本，引用條次時使用。
 - `references/legal-boundaries.md`：哪些事歸學校。

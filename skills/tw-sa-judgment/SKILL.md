@@ -49,8 +49,9 @@ metadata:
    其他類型依 `references/judgment-writing.md` 第二節之主文例改寫。範本案情均為虛構，不得留在成品。
 3. **先寫主文，再寫理由。** 逐項對應聲明。
 4. **寫理由。** 每個爭點依「規範、事實及證據、涵攝、回應主張、結論」書寫。
-5. **回頭核對。** 只讀主文，確認能執行；只讀理由，確認能推出同一主文。
-6. **檢核。** 能執行程式者：
+5. **查用語。** 不確定的裁判用語，依 `references/term-sites.md` 開啟司法院辭典查對；能執行程式者用 `python scripts/terms.py 詞語 --for 裁判` 取得連結。能用白話寫的，不用艱澀用語。無法開啟網頁時，把連結列入待確認事項，不自行編寫解釋。
+6. **回頭核對。** 只讀主文，確認能執行；只讀理由，確認能推出同一主文。
+7. **檢核。** 能執行程式者：
 
    ```
    python scripts/doclint.py 評議決定書.md --laws 法規資料夾 --level info
@@ -77,4 +78,5 @@ metadata:
 - `references/judgment-writing.md`：主文例、理由結構、審查標準及完稿檢查。
 - `references/constitutional-gate.md`：防違憲關卡。
 - `references/wording.md`：用字用語。
+- `references/term-sites.md`：裁判用語查詢網站及白話寫法；遇到不確定的用語時閱讀。
 - `references/legal-boundaries.md`：法源及自治界限。
